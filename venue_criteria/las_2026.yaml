@@ -1,0 +1,70 @@
+# L@S 2026 — Venue Criteria
+# ACM Learning at Scale 2026
+
+venue:
+  abbreviation: "L@S"
+  full_name: "ACM Learning at Scale 2026"
+  theme: null
+  publisher: "ACM Digital Library"
+  ranking: null
+  year: 2026
+  part_of: "Festival of Learning 2026"
+
+format:
+  template: "ACM 2-column proceedings"
+  full_paper_pages: 10
+  short_paper_pages: 4    # Work-in-Progress
+  demo_paper_pages: 2
+  pages_include_references: false  # excluding references
+
+review_process:
+  blind: "double"
+  num_reviewers: null
+  has_meta_review: false
+
+tracks: []  # L@S does not have named tracks
+
+topics:
+  - "Instruction at scale (teacher scaling strategies, effective instructional approaches)"
+  - "Interventions at scale (effects on student learning, qualitative and quantitative methods)"
+  - "Generative AI to scale learning (stakeholder experiences, interactions, potentials and limitations)"
+  - "Systems and tools (MOOCs, visualization, ITS, gamification, AR/VR/MR, mobile, tangible, admin tools)"
+  - "Evaluation of existing learning-at-scale systems"
+  - "Methods and algorithms for modeling learner behavior (pipelines for large student data)"
+  - "Scaling informal learning (online environments, self-directed interests)"
+  - "Literature review and synthesis"
+  - "Equity, trust, transparency, explainability, fairness, bias in AI in education"
+  - "Accessibility in learning at scale"
+  - "Design for underrepresented groups"
+
+review_dimensions:
+  - name: "Relevance"
+    description: "Does the paper involve learning at scale? Does it involve many learners or data at scale?"
+    weight: 1.0
+  - name: "Originality"
+    description: "Is the contribution original and distinct from prior work?"
+    weight: 1.0
+  - name: "Research Quality"
+    description: "Is the research methodology rigorous and well-executed?"
+    weight: 1.2
+  - name: "Impact"
+    description: "Does the work have potential impact on practice?"
+    weight: 1.0
+  - name: "Scalability"
+    description: "Can this work scale beyond a small pilot? Are scalability implications discussed?"
+    weight: 1.3
+  - name: "Interdisciplinary Contribution"
+    description: "Does the work contribute across disciplines?"
+    weight: 1.0
+  - name: "Clarity"
+    description: "Is the paper clearly written and well-presented?"
+    weight: 1.0
+  - name: "Open Science"
+    description: "Does the paper follow open science practices (pre-registration, data sharing, materials)?"
+    weight: 1.0
+
+ethics_requirements:
+  - "Equity considerations should be addressed"
+  - "Accessibility considerations encouraged"
+
+out_of_scope: []

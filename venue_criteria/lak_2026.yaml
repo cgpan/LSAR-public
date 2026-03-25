@@ -1,0 +1,110 @@
+# LAK 2026 — Venue Criteria
+# 16th International Conference on Learning Analytics & Knowledge
+
+venue:
+  abbreviation: "LAK"
+  full_name: "16th International Conference on Learning Analytics & Knowledge"
+  theme: "Learning Analytics and AI Synergy"
+  publisher: "ACM Digital Library"
+  ranking: "CORE A"
+  year: 2026
+  location: "Bergen, Norway"
+
+format:
+  template: "ACM 1-column (submission), 2-column (published)"
+  full_paper_pages: 16
+  short_paper_pages: 10
+  pages_include_references: true
+
+review_process:
+  blind: "double"
+  num_reviewers: 3
+  has_meta_review: true
+  has_rebuttal: true
+  rebuttal_words: 500
+  rebuttal_days: 7
+
+tracks: []  # LAK does not have named tracks
+
+theme_topics:
+  - "Understanding learning and teaching with AI"
+  - "AI-supported educational decision-making"
+  - "Using AI to empower the LA process"
+  - "Amplifying real-time learning analytics"
+  - "Scaling LA interventions through AI"
+  - "Expanding theoretical/methodological approaches"
+  - "Ensuring ethical and responsible AI use in education"
+
+standing_topics:
+  - category: "Tracing Learning & Teaching"
+    topics:
+      - "Evidence of learning"
+      - "Assessing student learning"
+      - "Analytical/methodological approaches (ML, NLP, SNA, text mining, knowledge tracing, multimodal LA)"
+      - "Data storage/sharing infrastructure"
+
+  - category: "Understanding Learning & Teaching"
+    topics:
+      - "Data-informed learning theories"
+      - "Insights into specific learning processes (including negative results)"
+      - "Learning/teaching modeling"
+      - "Systematic/meta reviews"
+
+  - category: "Impacting Learning & Teaching"
+    topics:
+      - "Human-centered design"
+      - "Decision support and feedback (dashboards, early-alert systems)"
+      - "Data-informed decision-making"
+      - "Personalized/adaptive learning"
+      - "Practical evaluations"
+
+  - category: "Implementing Change"
+    topics:
+      - "Ethical issues (privacy, bias, value judgments)"
+      - "Equity/fairness/transparency"
+      - "LA adoption"
+      - "Scalability strategies"
+      - "Strategic planning"
+
+review_dimensions:
+  - name: "Relevance"
+    description: "Does the paper relate to learning analytics? Does it close the loop to stakeholders?"
+    weight: 1.3
+  - name: "Theoretical Grounding"
+    description: "Does the paper have a learning theory foundation?"
+    weight: 1.2
+  - name: "Methodological Rigor"
+    description: "Are the methods sound, well-described, and appropriate?"
+    weight: 1.0
+  - name: "Novelty"
+    description: "Is there a novel and meaningful contribution?"
+    weight: 1.0
+  - name: "Significance"
+    description: "Does the work have potential impact on the LA community?"
+    weight: 1.2
+  - name: "Ethics"
+    description: "Are ethical considerations (fairness, privacy, equity) addressed?"
+    weight: 1.1
+  - name: "Stakeholder Engagement"
+    description: "Does the work engage with or impact relevant stakeholders?"
+    weight: 1.0
+  - name: "Clarity"
+    description: "Is the paper well-written and clearly presented?"
+    weight: 1.0
+
+ethics_requirements:
+  - "Ethical considerations (fairness, privacy, equity) must be addressed"
+  - "Work must be grounded in sound theoretical foundation"
+  - "Must situate itself in prior LA literature"
+
+out_of_scope:
+  - "Pure methodology without closing the loop to stakeholders"
+  - "No data or evidence related to learners/educators/learning processes"
+  - "Analytical tools without connection to learning processes"
+  - "Pure predictive modeling comparison (better fit for EDM)"
+  - "Adaptive tech evaluation not grounded in LA"
+  - "Classic learning sciences without strong LA connection"
+  - "Academic analytics (department/institution comparisons)"
+  - "AI deployment studies without LA contribution"
+  - "Work without sound theoretical foundation"
+  - "Work not situating itself in prior LA literature"

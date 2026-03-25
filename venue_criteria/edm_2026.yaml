@@ -1,0 +1,69 @@
+# EDM 2026 — Venue Criteria
+# 19th International Conference on Educational Data Mining
+
+venue:
+  abbreviation: "EDM"
+  full_name: "19th International Conference on Educational Data Mining"
+  theme: "Educational Data Mining Across Borders: Bridging Disciplines, Contexts, and Perspectives"
+  publisher: "IEDMS / Zenodo"
+  ranking: null
+  year: 2026
+  part_of: "Festival of Learning 2026"
+
+format:
+  template: "EDM template"
+  full_paper_pages: 10
+  short_paper_pages: 6
+  pages_include_references: false  # acknowledgements and references excluded from page limits
+
+review_process:
+  blind: "double"
+  num_reviewers: null
+  has_meta_review: false
+  feedback_length: "200-500 words of detailed feedback"
+
+tracks: []  # EDM does not have named tracks
+
+topics:
+  - "New data mining techniques for educational data"
+  - "Bridging EDM and learning sciences (theory-informed mining, actionable advice, efficacy evaluation)"
+  - "Domain knowledge modeling (prerequisite structures, human-in-the-loop)"
+  - "Educational recommenders, instructional sequencing, personalized learning"
+  - "Equity, privacy, transparency, fairness (ethical considerations, privacy-protecting algorithms, fairer learning algorithms)"
+  - "Human factors, transparency, explainability"
+  - "Learner cognitive and behavior modeling (affective states, engagement, temporal patterns, gaming the system)"
+  - "Learner knowledge and performance modeling (knowledge tracing, forgetting, causal inference, cheating detection)"
+  - "Comparing human and artificial intelligence"
+  - "Learning analytics (institutional, profiling, multimodal)"
+  - "Social and collaborative learning (group interactions, SNA, peer assessment)"
+  - "Reproducibility (replication studies, benchmarking, dataset publishing)"
+
+review_dimensions:
+  - name: "Relevance"
+    description: "Is the paper solving an important educational problem relevant to the EDM community? Does it attend to real-world context including fairness and equity?"
+    weight: 1.0
+  - name: "Novelty"
+    description: "Is there a novel contribution relative to previous work? If replication, what is the added knowledge contribution?"
+    weight: 1.2
+  - name: "Grounding"
+    description: "Is the work situated appropriately relative to the current state of the field with sufficient coverage of relevant literature?"
+    weight: 1.0
+  - name: "Methods"
+    description: "Are methods suitable, well-described, and justified? Does it show accepted evidence of rigor (statistical, computational, qualitative, design)?"
+    weight: 1.3
+  - name: "Results"
+    description: "Do claims have appropriate empirical support? Are negative results explained?"
+    weight: 1.2
+  - name: "Implications"
+    description: "Are contributions to theory/practice outlined clearly? Are limitations acknowledged? Are fairness/equity issues considered?"
+    weight: 1.0
+  - name: "Communication"
+    description: "Is the paper written clearly for an interdisciplinary audience?"
+    weight: 1.0
+
+ethics_requirements:
+  - "Fairness and equity considerations should be addressed"
+  - "Privacy-protecting approaches encouraged"
+  - "LLM use beyond grammar checking is explicitly forbidden for reviewers"
+
+out_of_scope: []

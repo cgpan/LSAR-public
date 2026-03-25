@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "lsar"
+version = "0.3.0"
+description = "Learning Science Auto-Reviewer — automated paper review for AIED, EDM, L@S, LAK"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Chenguang Pan"},
+]
+
+[project.urls]
+Homepage = "https://github.com/cgpan/LSAR"
+Repository = "https://github.com/cgpan/LSAR"
+Issues = "https://github.com/cgpan/LSAR/issues"
+
+dependencies = [
+    "anthropic>=0.39.0",
+    "openai>=1.50.0",
+    "httpx>=0.27.0",
+    "requests>=2.31.0",
+    "PyYAML>=6.0.1",
+    "python-dotenv>=1.0.0",
+    "Jinja2>=3.1.4",
+    "tenacity>=8.2.0",
+    "PyMuPDF>=1.24.0",
+    "pymupdf4llm>=0.0.10",
+    "arxiv>=2.1.0",
+    "semanticscholar>=0.8.0",
+    "fpdf2>=2.8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-mock>=3.12.0",
+    "ruff>=0.5.0",
+]
+
+[project.scripts]
+lsar = "lsar.pipeline:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

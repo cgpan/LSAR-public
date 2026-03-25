@@ -1,0 +1,87 @@
+# AIED 2026 — Venue Criteria
+# 27th International Conference on Artificial Intelligence in Education
+
+venue:
+  abbreviation: "AIED"
+  full_name: "27th International Conference on Artificial Intelligence in Education"
+  theme: "From Tools to Teammates: Human-AI Synergy For Augmented Learning"
+  publisher: "Springer LNAI/LNCS"
+  ranking: "CORE A"
+  year: 2026
+
+format:
+  template: "Springer LNCS"
+  full_paper_pages: 14
+  short_paper_pages: 8
+  pages_include_references: true
+
+review_process:
+  blind: "double"
+  num_reviewers: 3
+  has_meta_review: true
+
+tracks:
+  - name: "Track 1 — Technical Aspects of AIED"
+    description: "Primary contribution must be technical."
+    topics:
+      - "Novel AIED architectures"
+      - "Cognitive systems"
+      - "Knowledge representation"
+      - "Agentic AI"
+      - "ML/DL/generative models/NLP"
+      - "Data mining"
+      - "Multimodal systems"
+      - "ITS implementation"
+      - "Evaluation through computational metrics"
+
+  - name: "Track 2 — Human Aspects of AIED"
+    description: "Primary contribution must come from learning science/humanities."
+    topics:
+      - "Agency and co-regulation"
+      - "Empirical evaluation of AIED systems (quantitative, qualitative, mixed)"
+      - "Learning sciences perspectives"
+      - "Pedagogical theories"
+      - "Cognitive/motivational/metacognitive/affective processes"
+      - "Collaborative learning"
+      - "Informal learning"
+      - "Game-based learning"
+
+  - name: "Track 3 — Societal Aspects of AIED"
+    description: "Primary contribution must address ethics/equity/policy/societal dimensions."
+    topics:
+      - "Algorithmic fairness/bias/transparency"
+      - "Privacy/surveillance/data governance"
+      - "Cultural awareness"
+      - "Low-resource contexts"
+      - "Socio-economic/gender/racial equity"
+      - "Ethical frameworks"
+      - "AI literacy"
+
+review_dimensions:
+  - name: "Relevance"
+    description: "Is the paper relevant to the AIED venue and the selected track?"
+    weight: 1.0
+  - name: "Novelty"
+    description: "Is there a novel contribution relative to prior work?"
+    weight: 1.2
+  - name: "Technical Soundness"
+    description: "Are the methods technically sound and well-executed?"
+    weight: 1.0
+  - name: "Significance"
+    description: "How significant is the contribution to the field?"
+    weight: 1.0
+  - name: "Clarity"
+    description: "Is the paper clearly written and well-presented?"
+    weight: 1.0
+  - name: "Prior Work"
+    description: "Is the work appropriately situated relative to prior work?"
+    weight: 1.0
+
+ethics_requirements:
+  - "Must describe composition of human-sourced data (demographics)"
+  - "Must acknowledge demographic imbalances and discuss impact"
+  - "Must describe steps for inclusive/representative sampling"
+  - "Must demonstrate awareness of ethical issues"
+  - "Must use inclusive language"
+
+out_of_scope: []

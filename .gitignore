@@ -1,0 +1,34 @@
+# Environment
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Outputs (user-generated review results)
+outputs/*
+!outputs/.gitkeep
+
+# Input papers (user-provided PDFs)
+Papers/
+
+# Internal development notes
+LSAR_Quick_Fix_Prompts.md

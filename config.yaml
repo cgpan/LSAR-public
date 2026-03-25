@@ -1,0 +1,72 @@
+# LSAR Configuration
+# Learning Science Auto-Reviewer
+
+# LLM settings
+llm:
+  provider: "minimax"             # or "openai" or "anthropic"
+  model: "MiniMax-M2.7"           # "claude-sonnet-4-20250514"
+  max_tokens: 4096
+  temperature: 0.3                # Low temperature for consistency
+  retry_attempts: 3
+  retry_delay_base: 2             # Exponential backoff base (seconds)
+
+# Search settings
+search:
+  semantic_scholar:
+    enabled: true
+    max_results_per_query: 20
+  arxiv:
+    enabled: true
+    max_results_per_query: 15
+  web_search:
+    enabled: true
+    provider: "tavily"            # or "serpapi"
+    max_results_per_query: 10
+  max_candidate_papers: 50
+  top_k_relevant: 15
+  top_k_detailed_summary: 5
+
+# PDF conversion
+ingestion:
+  converter: "pymupdf4llm"       # or "marker"
+
+# Scoring
+scoring:
+  dimensions:
+    - relevance
+    - novelty
+    - theoretical_grounding
+    - methodological_rigor
+    - empirical_support
+    - significance_impact
+    - ethics_fairness_equity
+    - clarity_communication
+  weights: "equal"                # or path to trained weights file
+  scale: 10                       # 1-10 scale
+
+# Citation verification (3-layer anti-hallucination)
+verification:
+  crossref_enabled: true           # Layer 2: CrossRef API lookup
+  jaccard_suspicious_threshold: 0.50  # Layer 3: min Jaccard for SUSPICIOUS
+  jaccard_verified_threshold: 0.80    # Layer 3: min Jaccard for title match in CrossRef
+
+# Output
+output:
+  directory: "./outputs"
+  formats: ["markdown", "json"]   # optionally add "pdf"
+
+# Logging
+logging:
+  level: "INFO"                   # DEBUG, INFO, WARNING, ERROR
+  file: null                      # optional log file path
+
+# Venues
+venues:
+  - name: "AIED"
+    criteria_file: "venue_criteria/aied_2026.yaml"
+  - name: "EDM"
+    criteria_file: "venue_criteria/edm_2026.yaml"
+  - name: "L@S"
+    criteria_file: "venue_criteria/las_2026.yaml"
+  - name: "LAK"
+    criteria_file: "venue_criteria/lak_2026.yaml"
