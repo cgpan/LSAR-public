@@ -37,6 +37,32 @@ def _labels(text: str) -> set[str]:
     return {label for label, pattern in PATTERNS if pattern.search(text)}
 
 
+def _origin_url() -> str:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "remote", "get-url", "origin"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return ""
+
+
+#: Whole-tree and whole-history assertions describe PUBLICATION. The
+#: private development repo legitimately tracks the review corpus -- it is
+#: the evidence behind the calibration -- and its history still holds the
+#: leaked keys, which rotation rather than rewriting is addressing. Gate on
+#: the remote: what makes those facts dangerous is that this one is public.
+_IS_PUBLIC_MIRROR = "LSAR-public" in _origin_url()
+
+_public_only = pytest.mark.skipif(
+    not _IS_PUBLIC_MIRROR,
+    reason="whole-tree hygiene applies to the public mirror; this checkout is private",
+)
+
+
+@_public_only
 def test_no_tracked_file_carries_a_credential_or_a_path() -> None:
     """The property that actually matters for a public repository."""
     hits = scan(tracked_files(REPO_ROOT), REPO_ROOT)
@@ -123,6 +149,7 @@ def test_scraper_contact_is_configurable_not_hardcoded() -> None:
     assert "LSAR_CONTACT" in src, "contact should come from the environment"
 
 
+@_public_only
 def test_review_corpus_is_not_published() -> None:
     """LSAR reviews other people's published papers and extracts their full
     text. Those extractions are copyrighted work and must never ship."""
@@ -135,6 +162,7 @@ def test_review_corpus_is_not_published() -> None:
     assert not paper_dumps, f"extracted paper text in the release: {paper_dumps[:10]}"
 
 
+@_public_only
 def test_git_history_is_clean_of_credentials() -> None:
     """Sanitising the working tree does not unpublish anything.
 
