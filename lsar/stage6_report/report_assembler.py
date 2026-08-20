@@ -14,7 +14,6 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
-from lsar import __version__
 from lsar.models import (
     PaperMetadata,
     RelatedWork,
@@ -339,7 +338,7 @@ class ReportAssembler:
             review.related_work_comparison, related_work
         )
         return {
-            "lsar_version": __version__,
+            "lsar_version": "0.1.0",
             "review_date": review_date,
             "paper": metadata.to_dict(),
             "venue_classification": venue.to_dict(),

@@ -12,9 +12,89 @@ import re
 from typing import Optional, Protocol, runtime_checkable
 
 from lsar.utils.logger import get_logger
-from lsar.utils.retry import retry_api_call
+from lsar.utils.retry import TruncatedResponseError, retry_api_call
 
 logger = get_logger("lsar.llm_client")
+
+#: Stop/finish reasons that mean "the model ran out of room", across the
+#: OpenAI-compatible ("length") and Anthropic-style ("max_tokens") APIs.
+_TRUNCATION_REASONS = {"length", "max_tokens", "MAX_TOKENS"}
+
+# K1: measured token usage for the current review, collected here
+# because the clients are constructed deep inside the stage objects and
+# have no route to the run directory. LSARPipeline drains this after
+# each review and writes it next to the report. Prompt and completion
+# are kept SEPARATE - they are priced differently, so a summed count
+# cannot be turned into a defensible cost.
+_USAGE_LOG: list = []
+
+
+def reset_usage_log() -> None:
+    """Start a fresh measurement window (called per review)."""
+    _USAGE_LOG.clear()
+
+
+def drain_usage_log() -> list:
+    """Return and clear everything measured since the last reset."""
+    out = list(_USAGE_LOG)
+    _USAGE_LOG.clear()
+    return out
+
+
+def _meter(response, model: str, provider: str, stage: str = "") -> None:
+    """Record one call's usage. Never raises into the caller."""
+    try:
+        usage = getattr(response, "usage", None)
+        if usage is None:
+            return
+
+        def _get(*names):
+            for n in names:
+                v = getattr(usage, n, None)
+                if isinstance(v, (int, float)):
+                    return int(v)
+            return 0
+
+        cached = _get("prompt_cache_hit_tokens", "cache_read_input_tokens")
+        if not cached:
+            details = getattr(usage, "prompt_tokens_details", None)
+            if details is not None:
+                cached = int(getattr(details, "cached_tokens", 0) or 0)
+        _USAGE_LOG.append({
+            "provider": provider,
+            "model": model,
+            "stage": stage,
+            "prompt_tokens": _get("prompt_tokens", "input_tokens"),
+            "completion_tokens": _get("completion_tokens", "output_tokens"),
+            "cached_prompt_tokens": cached,
+        })
+    except Exception:  # noqa: BLE001 - metering is never fatal
+        pass
+
+
+def _guard_response(
+    text: str, stop_reason: object, model: str, max_tokens: int, provider: str
+) -> None:
+    """Raise when a response is empty or was cut off by the token cap.
+
+    J1: every client used to return partial text silently. Because the
+    review template emits Strengths before Weaknesses, a capped review
+    keeps the praise and loses the criticism, and the scorer grades on
+    what survived — measured at +0.83 inflation across 21% of all
+    reviews. Raising lets @retry_api_call retry, and makes a persistent
+    truncation a visible failure instead of a quiet high score.
+    """
+    if not (text or "").strip():
+        raise TruncatedResponseError(
+            f"empty response from {provider} model {model} "
+            f"(stop_reason={stop_reason!r})"
+        )
+    if stop_reason in _TRUNCATION_REASONS:
+        raise TruncatedResponseError(
+            f"{provider} model {model} hit the {max_tokens}-token cap and "
+            f"was cut off after {len(text)} chars; raise max_tokens for "
+            f"this stage rather than accepting a partial answer"
+        )
 
 
 @runtime_checkable
@@ -155,6 +235,9 @@ class AnthropicClient:
 
         response = self.client.messages.create(**kwargs)
         text = response.content[0].text
+        _guard_response(text, getattr(response, "stop_reason", None),
+                        self.model, max_tokens, "Anthropic")
+        _meter(response, self.model, "anthropic")
         logger.debug("Anthropic response: %d chars", len(text))
         return text
 
@@ -246,6 +329,9 @@ class MiniMaxClient:
         # MiniMax may return thinking blocks; extract only text blocks
         text_parts = [block.text for block in response.content if block.type == "text"]
         text = "\n".join(text_parts)
+        _guard_response(text, getattr(response, "stop_reason", None),
+                        self.model, max_tokens, "MiniMax")
+        _meter(response, self.model, "minimax")
         logger.debug("MiniMax response: %d chars", len(text))
         return text
 
@@ -278,19 +364,35 @@ class MiniMaxClient:
 class OpenAIClient:
     """LLM client using OpenAI's API."""
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "gpt-4o"):
-        """Initialize the OpenAI client.
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model: str = "gpt-4o",
+        base_url: Optional[str] = None,
+        api_key_env: str = "OPENAI_API_KEY",
+    ):
+        """Initialize the OpenAI(-compatible) client.
 
         Args:
-            api_key: OpenAI API key. Falls back to OPENAI_API_KEY env var.
+            api_key: API key. Falls back to the ``api_key_env`` env var.
             model: Model identifier to use.
+            base_url: Optional OpenAI-compatible endpoint (e.g. DeepSeek's
+                https://api.deepseek.com).
+            api_key_env: Env var to read the key from (DEEPSEEK_API_KEY for
+                the deepseek provider).
         """
         import openai
 
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
+        self.api_key = api_key or os.environ.get(api_key_env, "")
         self.model = model
-        self.client = openai.OpenAI(api_key=self.api_key)
-        logger.info("Initialized OpenAIClient with model=%s", self.model)
+        kwargs = {"api_key": self.api_key}
+        if base_url:
+            kwargs["base_url"] = base_url
+        self.client = openai.OpenAI(**kwargs)
+        logger.info(
+            "Initialized OpenAIClient with model=%s base_url=%s",
+            self.model, base_url or "default",
+        )
 
     @retry_api_call()
     def generate(
@@ -320,8 +422,14 @@ class OpenAIClient:
             max_tokens=max_tokens,
             temperature=temperature,
         )
-        text = response.choices[0].message.content or ""
-        logger.debug("OpenAI response: %d chars", len(text))
+        choice = response.choices[0]
+        # J1: `content or ""` used to swallow BOTH an empty response and
+        # a truncated one, with finish_reason never inspected.
+        finish = getattr(choice, "finish_reason", None)
+        text = choice.message.content or ""
+        _guard_response(text, finish, self.model, max_tokens, "OpenAI-compatible")
+        _meter(response, self.model, "openai-compatible")
+        logger.debug("OpenAI response: %d chars (finish=%s)", len(text), finish)
         return text
 
     def generate_json(
@@ -350,12 +458,65 @@ class OpenAIClient:
             return _extract_json(text)
 
 
-def create_llm_client(config: dict) -> LLMClient:
+# Calibration pin (2026-07-11): every anchored threshold in
+# calibration/anchors_edm.yaml (EDM P25 6.3, JEDM 5.15, JLA 5.4) was
+# computed from reviews GENERATED and SCORED by this model. Routing the
+# 'review' or 'scoring' stage to a different model silently invalidates
+# those thresholds — all anchor corpora must be re-reviewed to
+# recalibrate. Stages 1-3 (ingestion, venue classification, related
+# work) only assemble review INPUTS and may be tiered freely.
+CALIBRATION_PINNED_MODEL = "deepseek-v4-pro"
+CALIBRATION_PINNED_STAGES = ("review", "scoring")
+
+
+def check_calibration_pin(stage: Optional[str], model: str) -> None:
+    """Warn when a calibration-pinned stage is routed off the pinned model."""
+    if (
+        stage in CALIBRATION_PINNED_STAGES
+        and model
+        and model != CALIBRATION_PINNED_MODEL
+    ):
+        logger.warning(
+            "Stage %r is routed to model %r but the anchored calibration "
+            "thresholds were computed with %r. Calibrated verdicts are "
+            "INVALID until the anchor corpora are re-reviewed with the "
+            "new model.",
+            stage,
+            model,
+            CALIBRATION_PINNED_MODEL,
+        )
+
+
+def resolve_stage_model(config: dict, stage: Optional[str] = None) -> str:
+    """Resolve the model for a pipeline stage from config.
+
+    Resolution: ``llm.stage_models[<stage>]`` if present, else the
+    global ``llm.model``. Returns "" when neither is set (provider
+    defaults apply downstream in :func:`create_llm_client`).
+    """
+    llm_config = config.get("llm", {}) or {}
+    if stage:
+        stage_models = llm_config.get("stage_models", {}) or {}
+        override = stage_models.get(stage)
+        if override:
+            return str(override)
+    return str(llm_config.get("model", "") or "")
+
+
+def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
     """Factory function to create an LLM client from config.
 
     Args:
         config: Configuration dictionary with 'llm' section containing
-            'provider' and 'model' keys.
+            'provider' and 'model' keys, and optionally 'stage_models'
+            mapping pipeline stage names (ingestion,
+            venue_classification, related_work, review, scoring) to
+            per-stage model overrides for cost tiering.
+        stage: Optional pipeline stage name. When given, the model is
+            resolved via :func:`resolve_stage_model` so reasoning-light
+            stages can run on a cheaper model (e.g. deepseek-v4-flash)
+            while the review/scoring stages keep the calibration-pinned
+            model.
 
     Returns:
         An LLM client instance.
@@ -365,7 +526,8 @@ def create_llm_client(config: dict) -> LLMClient:
     """
     llm_config = config.get("llm", {})
     provider = llm_config.get("provider", "anthropic")
-    model = llm_config.get("model", "")
+    model = resolve_stage_model(config, stage)
+    check_calibration_pin(stage, model)
 
     if provider == "anthropic":
         model = model or "claude-sonnet-4-20250514"
@@ -377,7 +539,16 @@ def create_llm_client(config: dict) -> LLMClient:
         model = model or "MiniMax-M2.7"
         base_url = llm_config.get("base_url")
         return MiniMaxClient(model=model, base_url=base_url)
+    elif provider == "deepseek":
+        # DeepSeek is OpenAI-compatible; reuse OpenAIClient with the
+        # DeepSeek endpoint + key (2026-07-03: MiniMax retired).
+        model = model or "deepseek-v4-pro"
+        base_url = llm_config.get("base_url") or "https://api.deepseek.com"
+        return OpenAIClient(
+            model=model, base_url=base_url, api_key_env="DEEPSEEK_API_KEY"
+        )
     else:
         raise ValueError(
-            f"Unsupported LLM provider: {provider}. Use 'anthropic', 'openai', or 'minimax'."
+            f"Unsupported LLM provider: {provider}. Use 'anthropic', "
+            f"'openai', 'minimax', or 'deepseek'."
         )

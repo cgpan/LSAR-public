@@ -100,10 +100,43 @@ class MetadataExtractor:
         Returns:
             List of section heading strings.
         """
-        # Markdown headings
+        # Markdown headings. Require a plausible count before trusting
+        # them exclusively: classic-mode conversion can emit a single
+        # "#" heading for the title while real section headings render
+        # as bold text (F-LSAR-ONNX-LAYOUT-CRASH fallback path) — a
+        # 1-element early return here starved the sanity check.
         md_headings = re.findall(r"^#{1,3}\s+(.+)$", markdown_text, re.MULTILINE)
-        if md_headings:
+        if len(md_headings) >= 3:
             return [h.strip() for h in md_headings]
+
+        # Bold-wrapped numbered headings from pymupdf4llm classic mode
+        # (F-LSAR-ONNX-LAYOUT-CRASH fallback path), e.g.
+        # "**3.1** **Data and Sample**" or "**2 Related Work**".
+        bold_numbered = re.findall(
+            r"^\*\*(\d+(?:\.\d+)*)\*?\*?\s*\*?\*?([A-Z][^*\n]{2,60})\*\*\s*$",
+            markdown_text,
+            re.MULTILINE,
+        )
+        if len(bold_numbered) >= 3:
+            return [f"{n} {t.strip()}" for n, t in bold_numbered]
+
+        # Bold UNNUMBERED headings (APA manuscripts via classic-mode
+        # conversion render each heading word separately bolded, e.g.
+        # "**Related** **Work**").
+        bold_plain = []
+        for line in markdown_text.splitlines():
+            t = line.strip()
+            if not (t.startswith("**") and t.endswith("**")):
+                continue
+            if len(t) > 80:
+                continue
+            residue = t.replace("**", " ").strip()
+            if not residue or any(ch in residue for ch in ".?!;"):
+                continue
+            if residue[0].isupper() and 2 <= len(residue) <= 70:
+                bold_plain.append(residue)
+        if len(bold_plain) >= 3:
+            return bold_plain
 
         # Plain-text fallback: numbered sections (e.g. "1 Introduction", "2.1 Method")
         numbered = re.findall(
@@ -153,6 +186,85 @@ class MetadataExtractor:
             abstract = re.sub(r"\s+", " ", abstract)
             if len(abstract) > 100:  # reasonable abstract length
                 return abstract
+
+        # Plain-text fallback (no markdown headings — e.g. raw fitz
+        # extraction after a layout-model crash): take the paragraph
+        # block immediately after an "Abstract" line, stopping at the
+        # first blank line.
+        plain_match = re.search(
+            r"^Abstract\s*\n+([\s\S]{100,4000}?)\n\s*\n",
+            markdown_text,
+            re.MULTILINE | re.IGNORECASE,
+        )
+        if plain_match:
+            abstract = re.sub(r"\s+", " ", plain_match.group(1).strip())
+            if len(abstract) > 100:
+                return abstract
+
+        # DOUBLE-SPACED MANUSCRIPT fallback. An APA-7 manuscript (which
+        # is what a journal submission looks like) converts with a blank
+        # line between EVERY line, and its heading is bold rather than
+        # a markdown "#" heading:
+        #
+        #     **Abstract**
+        #
+        #
+        #     Between the ELS:2002 sophomore cohort and the ...
+        #
+        # That defeats all three earlier paths at once: the primary
+        # pattern needs a terminator ("#" heading / "**1" / "Keywords:")
+        # that never appears, the plain fallback needs a bare "Abstract"
+        # line, and the positional fallback needs a 400+ char paragraph
+        # when double spacing makes every paragraph one line long. The
+        # result was a REJECTED document ("No abstract found") for a
+        # manuscript whose abstract sits correctly on page 2, which
+        # blocked the whole review.
+        ds_match = re.search(
+            r"^[*_\s]*Abstract[*_\s:.]*$",
+            markdown_text,
+            re.MULTILINE | re.IGNORECASE,
+        )
+        if ds_match:
+            tail = markdown_text[ds_match.end():]
+            collected: list[str] = []
+            for raw_line in tail.splitlines():
+                line = raw_line.strip()
+                if not line:
+                    continue
+                # Stop at the next section marker: a markdown heading, a
+                # bold-only line (the next APA heading), or Keywords.
+                if line.startswith("#"):
+                    break
+                if re.match(r"^[*_]{2}[^*_].*[*_]{2}$", line):
+                    break
+                if re.match(r"^Keywords?\b", line, re.IGNORECASE):
+                    break
+                # Running heads repeat the title on every page; drop them.
+                if re.match(r"^[A-Z0-9 ,'’\-–—:.…]{20,}\s+\d+$", line):
+                    continue
+                collected.append(line)
+                if sum(len(x) for x in collected) > 4000:
+                    break
+            abstract = re.sub(r"\s+", " ", " ".join(collected)).strip()
+            if len(abstract) > 100:
+                return abstract
+
+        # Positional fallback (JEDM-style layouts have NO "Abstract"
+        # heading at all - the abstract is simply the first substantial
+        # paragraph after the title/author block). Take the first
+        # 400+ char paragraph in the front matter that is not a heading
+        # or author line.
+        head = markdown_text[:6000]
+        for para in re.split(r"\n\s*\n", head):
+            p = para.strip()
+            if len(p) < 400 or p.startswith("#"):
+                continue
+            if "@" in p or "mailto" in p or "email" in p.lower():
+                continue
+            if p.count("\n") > 0 and max(
+                    len(x) for x in p.splitlines()) < 60:
+                continue  # address/affiliation blocks: many short lines
+            return re.sub(r"\s+", " ", p)[:3000]
 
         return None
 

@@ -1,0 +1,109 @@
+per_dimension_p25_full:
+  Clarity of Communication: 7.0
+  Empirical Support / Results: 6.0
+  Ethics, Fairness & Equity: 3.0
+  Methodological Rigor: 6.0
+  Novelty: 6.0
+  Relevance: 8.0
+  Significance & Impact: 6.0
+  Theoretical/Conceptual Grounding: 5.0
+n_anchors: 15
+overall_p25_full: 6.3
+overall_median_full: 6.6
+overall_median_short: 6.050000000000001
+strata_separation_ok: true
+test_retest_pairs: 4
+test_retest_overall_mad: 1.9
+venues:
+  JEDM:
+    p25: 5.15
+    median: 6.1
+    n_anchors: 10
+    anchor_source: JEDM OA issues 45-47 (jedm.educationaldatamining.org), fetched 2026-07-10
+    scores:
+    - 4.5
+    - 4.7
+    - 5.0
+    - 5.6
+    - 6.0
+    - 6.2
+    - 6.4
+    - 6.5
+    - 6.6
+    - 7.3
+    weights_version: VENUE_WEIGHTS JEDM 2026-07-10 (Ethics 0.5, Rigor 1.3, Empirical 1.2, Novelty 1.1)
+    note: P25 of published (accepted) JEDM papers under the journal AE persona + journal weights. Single
+      review per anchor; test-retest noise per conference calibration MAD 1.9 applies.
+  JLA:
+    p25: 5.4
+    median: 6.1
+    n_anchors: 9
+    anchor_source: JLA OA recent issues (learning-analytics.info), fetched 2026-07-10; jla_9743 excluded
+      (editorial, failed section sanity)
+    scores:
+    - 5.2
+    - 5.3
+    - 5.4
+    - 5.5
+    - 6.1
+    - 6.7
+    - 6.8
+    - 6.9
+    - 7.7
+    weights_version: VENUE_WEIGHTS JLA 2026-07-10 (Ethics 0.6, Relevance 1.2, Significance 1.2, Rigor
+      1.1)
+    note: P25 of published JLA papers under the journal AE persona + journal weights. Single review per
+      anchor; conference test-retest MAD 1.9 applies.
+  AERA_OPEN:
+    p25: 6.6
+    median: 7.0
+    n_anchors: 11
+    scores:
+    - 5.8
+    - 6.1
+    - 6.5
+    - 6.7
+    - 6.8
+    - 7.0
+    - 7.1
+    - 7.1
+    - 7.3
+    - 7.7
+    - 7.8
+    reviewed: '2026-08-07'
+    reviewer_model: deepseek-v4-pro
+    excluded:
+      aera_open_ej1494736: 'stage-1 metadata doubly corrupted: math-garbage title AND SAGE header boilerplate
+        extracted as the abstract; its 8.2 review was scored against garbage inputs (precedent: jla_9743)'
+    caveats:
+    - 'aera_open_ej1494748 kept WITH DISCLOSURE: title extracted as a regression equation but abstract
+      genuine (991 chars); P25 is robust to dropping it (7.2 vs 7.3)'
+    - 'single-year corpus: all anchors are 2025 (Vol. 11), recent-first ERIC selection'
+    - 'composition qualitative-leaning: ~3-4 of 11 clearly quantitative/causal by title; the P25 calibrates
+      the VENUE, less precisely the causal genre routed here'
+    - single review per anchor (same protocol as EDM/JEDM/JLA); known test-retest noise applies
+    - stage-1 extraction systematically fails on math-dense layouts, which biases naive anchor selection
+      AWAY from quantitative papers - add a title-sanity check to stage 1 before the next corpus
+    review_conditions: 'aera_open_template.md (I4: venue-specific review framing + scoring anchors + neutral
+      calibration note) AND the J1 fix chain (max_tokens 4096->16384, truncation now raises) - reviews
+      are both venue-framed and COMPLETE for the first time'
+    superseded:
+    - p25: 7.3
+      median: 7.9
+      n_anchors: 11
+      reviewed: '2026-07-11'
+      scores:
+      - 6.8
+      - 7.0
+      - 7.1
+      - 7.5
+      - 7.7
+      - 7.9
+      - 7.9
+      - 8.1
+      - 8.2
+      - 8.5
+      - 8.6
+      why_superseded: 'aera_open_template.md (I4: venue-specific review framing + scoring anchors + neutral
+        calibration note) AND the J1 fix chain (max_tokens 4096->16384, truncation now raises) - reviews
+        are both venue-framed and COMPLETE for the first time'

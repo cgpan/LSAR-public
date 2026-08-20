@@ -1,0 +1,44 @@
+venue:
+  abbreviation: AERA_OPEN
+  full_name: AERA Open
+  year: 2026
+  type: journal
+  family: causal-applied
+  publisher: SAGE
+  ranking: null
+format:
+  template: APA 7th manuscript (double-spaced)
+  target_words: 10000
+  word_range:
+  - 8000
+  - 14000
+  pages_include_references: true
+review_process:
+  blind: double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 500-1500 words of detailed, constructive feedback
+topics:
+- education policy and practice studied with large-scale/national survey data
+- observational causal inference (matching, DiD, RD, IV, selection-on-observables)
+  and design-based studies
+- educational effectiveness, equity, and attainment outcomes with policy relevance
+- fully open access; broad education research audience (AERA's OA journal)
+journal_expectations:
+- 'Depth over novelty-salesmanship: full literature synthesis, not an annotated list'
+- Reproducible methods detail; every decision rule stated with its citation
+- Robustness/sensitivity analyses expected, not optional
+- Claims sized to evidence; overclaim is the primary rejection driver
+- Contribution must survive the 'so what' test for a policy-facing readership
+- Observational causal designs are welcome when identification assumptions are
+  stated, defended, and probed (VF2-01/VF2-02 are routing signals for this venue,
+  not penalties - Option C dual-target decision, 2026-08)
+calibration:
+  calibrated: true
+  note: Anchored on 11 ERIC-sourced 2025 papers (Papers/anchors_aera_open/).
+    Authoritative values live in calibration/anchors_edm.yaml venues.AERA_OPEN -
+    this flag is a human-readable mirror, not the source of truth (prompt_builder
+    reads the anchor file directly). RE-ANCHORED 2026-08-07 under the purpose-
+    written aera_open_template.md; the 2026-07-11 P25 of 7.3 was produced under
+    the EDM-conference template fallback and is superseded.

@@ -14,7 +14,29 @@ import sys
 from pathlib import Path
 
 # Add project root to path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+
+def _configured_venues(config_path: Path | None) -> set[str]:
+    """Venue names declared in the config's `venues` block.
+
+    Returns an empty set if the config cannot be read, so a malformed or
+    missing config produces the pipeline's own error rather than a
+    confusing one from argument validation.
+    """
+    import yaml
+
+    path = config_path or (PROJECT_ROOT / "config.yaml")
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return set()
+    return {
+        entry["name"]
+        for entry in data.get("venues", [])
+        if isinstance(entry, dict) and entry.get("name")
+    }
 
 
 def main() -> None:
@@ -36,9 +58,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--venue",
-        choices=["AIED", "EDM", "L@S", "LAK", "auto"],
         default="auto",
-        help="Target venue (default: auto-detect)",
+        help=(
+            "Target venue, or 'auto' to detect (default: auto). Valid names "
+            "come from the `venues` block of the config file, so a venue you "
+            "add there is immediately selectable here."
+        ),
     )
     parser.add_argument(
         "--config",
@@ -81,6 +106,24 @@ def main() -> None:
     from lsar.pipeline import LSARPipeline
 
     venue = None if args.venue == "auto" else args.venue
+
+    # Validate against the config rather than an argparse `choices` list.
+    # That list was hardcoded to the four original conferences and never
+    # updated, so eight venues registered in config.yaml -- every journal,
+    # including all three with calibrated thresholds -- were rejected here
+    # even though the classifier could load them. Reading the config means
+    # adding a venue in one place is enough.
+    if venue is not None:
+        known = _configured_venues(args.config)
+        if known and venue not in known:
+            print(
+                f"Error: unknown venue {venue!r}.\n"
+                f"Configured venues: {', '.join(sorted(known))}\n"
+                "Use --venue auto to detect, or add the venue to the "
+                "`venues` block of your config.",
+                file=sys.stderr,
+            )
+            sys.exit(2)
 
     try:
         pipeline = LSARPipeline(config_path=args.config)

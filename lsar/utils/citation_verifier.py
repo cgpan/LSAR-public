@@ -25,7 +25,6 @@ from typing import Optional
 
 import httpx
 
-from lsar import __version__
 from lsar.models import RelatedWork, ScoredPaper
 from lsar.utils.logger import get_logger
 
@@ -309,7 +308,7 @@ def _layer2_crossref_lookup(
             resp = httpx.get(
                 f"{_CROSSREF_API}/{doi}",
                 timeout=_CROSSREF_TIMEOUT,
-                headers={"User-Agent": f"LSAR/{__version__} (https://github.com/cgpan/LSAR)"},
+                headers={"User-Agent": "LSAR/0.1.0 (mailto:lsar@example.com)"},
             )
             if resp.status_code == 200:
                 return True
@@ -328,7 +327,7 @@ def _layer2_crossref_lookup(
             _CROSSREF_API,
             params=params,
             timeout=_CROSSREF_TIMEOUT,
-            headers={"User-Agent": f"LSAR/{__version__} (https://github.com/cgpan/LSAR)"},
+            headers={"User-Agent": "LSAR/0.1.0 (mailto:lsar@example.com)"},
         )
 
         if resp.status_code != 200:

@@ -201,6 +201,100 @@ class TestCreateLLMClient:
             create_llm_client({"llm": {"provider": "unknown"}})
 
 
+class TestStageModelTiering:
+    """Per-stage model routing (2026-07-11): light stages on flash,
+    review/scoring calibration-pinned to deepseek-v4-pro."""
+
+    CFG = {
+        "llm": {
+            "provider": "deepseek",
+            "model": "deepseek-v4-pro",
+            "stage_models": {
+                "ingestion": "deepseek-v4-flash",
+                "related_work": "deepseek-v4-flash",
+                "review": "deepseek-v4-pro",
+            },
+        }
+    }
+
+    def test_resolve_stage_override(self):
+        from lsar.utils.llm_client import resolve_stage_model
+
+        assert resolve_stage_model(self.CFG, "ingestion") == "deepseek-v4-flash"
+        assert resolve_stage_model(self.CFG, "review") == "deepseek-v4-pro"
+
+    def test_resolve_unlisted_stage_falls_back_to_default(self):
+        from lsar.utils.llm_client import resolve_stage_model
+
+        assert resolve_stage_model(self.CFG, "scoring") == "deepseek-v4-pro"
+        assert resolve_stage_model(self.CFG, None) == "deepseek-v4-pro"
+
+    def test_stage_client_gets_stage_model(self):
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "test-key"}):
+            client = create_llm_client(self.CFG, stage="ingestion")
+            assert client.model == "deepseek-v4-flash"
+            default = create_llm_client(self.CFG)
+            assert default.model == "deepseek-v4-pro"
+
+    def test_pinned_stage_off_model_warns(self):
+        from unittest.mock import patch as mock_patch
+
+        from lsar.utils.llm_client import check_calibration_pin
+
+        with mock_patch("lsar.utils.llm_client.logger") as mock_logger:
+            check_calibration_pin("review", "deepseek-v4-flash")
+        assert mock_logger.warning.called
+        assert "INVALID" in mock_logger.warning.call_args[0][0]
+
+    def test_pinned_stage_on_model_silent(self):
+        from unittest.mock import patch as mock_patch
+
+        from lsar.utils.llm_client import check_calibration_pin
+
+        with mock_patch("lsar.utils.llm_client.logger") as mock_logger:
+            check_calibration_pin("review", "deepseek-v4-pro")
+            check_calibration_pin("ingestion", "deepseek-v4-flash")
+        assert not mock_logger.warning.called
+
+    def test_repo_config_pins_review_and_scoring(self):
+        """The shipped config.yaml must keep review+scoring on the
+        calibration-pinned model and route light stages to flash."""
+        from pathlib import Path
+
+        import yaml
+
+        from lsar.utils.llm_client import (
+            CALIBRATION_PINNED_MODEL,
+            resolve_stage_model,
+        )
+
+        cfg_path = Path(__file__).resolve().parent.parent / "config.yaml"
+        cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        assert resolve_stage_model(cfg, "review") == CALIBRATION_PINNED_MODEL
+        assert resolve_stage_model(cfg, "scoring") == CALIBRATION_PINNED_MODEL
+        assert resolve_stage_model(cfg, "ingestion") == "deepseek-v4-flash"
+
+    def test_pipeline_stage_client_cache_shares_by_model(self, tmp_path):
+        """Stages resolving to the same model share one client."""
+        import yaml
+
+        cfg_file = tmp_path / "config.yaml"
+        cfg = dict(self.CFG)
+        cfg["output"] = {"directory": str(tmp_path / "out")}
+        cfg_file.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "test-key"}):
+            from lsar.pipeline import LSARPipeline
+
+            pipe = LSARPipeline(config_path=cfg_file)
+            ing = pipe._stage_client("ingestion")
+            rw = pipe._stage_client("related_work")
+            rev = pipe._stage_client("review")
+            assert ing is rw          # both flash -> shared client
+            assert rev is not ing     # pro vs flash -> distinct
+            assert rev is pipe.llm_client  # default model reused
+
+
 # ---------- Search Client Tests ----------
 
 

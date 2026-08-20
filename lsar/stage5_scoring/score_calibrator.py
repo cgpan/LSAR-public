@@ -41,6 +41,58 @@ VENUE_WEIGHTS: dict[str, dict[str, float]] = {
         "Significance & Impact": 1.3,
         "Ethics, Fairness & Equity": 0.7,
     },
+    # Journal venues (2026-07-10, user decision): Ethics weighted LOW -
+    # papers are not forced to foreground ethics; those that do still
+    # earn it on the dimension itself. Family emphases per venue type.
+    "JEDM": {  # applied EDM journal
+        "Methodological Rigor": 1.3,
+        "Empirical Support / Results": 1.2,
+        "Novelty": 1.1,
+        "Ethics, Fairness & Equity": 0.5,
+    },
+    "JLA": {   # applied learning analytics
+        "Relevance": 1.2,
+        "Significance & Impact": 1.2,
+        "Methodological Rigor": 1.1,
+        "Ethics, Fairness & Equity": 0.6,
+    },
+    "JEM": {   # measurement methods
+        "Methodological Rigor": 1.4,
+        "Empirical Support / Results": 1.2,
+        "Novelty": 1.1,
+        "Ethics, Fairness & Equity": 0.4,
+    },
+    "PSYCHOMETRIKA": {
+        "Methodological Rigor": 1.5,
+        "Novelty": 1.3,
+        "Theoretical/Conceptual Grounding": 1.2,
+        "Ethics, Fairness & Equity": 0.4,
+    },
+    "MBR": {
+        "Methodological Rigor": 1.4,
+        "Theoretical/Conceptual Grounding": 1.2,
+        "Ethics, Fairness & Equity": 0.4,
+    },
+    "JEBS": {
+        "Methodological Rigor": 1.4,
+        "Empirical Support / Results": 1.2,
+        "Ethics, Fairness & Equity": 0.5,
+    },
+    "JREE": {
+        "Methodological Rigor": 1.3,
+        "Empirical Support / Results": 1.3,
+        "Significance & Impact": 1.2,
+        "Ethics, Fairness & Equity": 0.5,
+    },
+    # AERA Open (2026-08, Option C dual-target decision): causal-applied
+    # family, policy-facing OA journal. Identification rigor is the primary
+    # axis; Ethics low per the standing journal-Ethics decision (0.4-0.6).
+    "AERA_OPEN": {
+        "Methodological Rigor": 1.4,
+        "Empirical Support / Results": 1.2,
+        "Significance & Impact": 1.2,
+        "Ethics, Fairness & Equity": 0.5,
+    },
 }
 
 # Recommendation thresholds (on 1-10 scale)

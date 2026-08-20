@@ -53,11 +53,41 @@ class TestDimensionalScorer:
 
         metadata = PaperMetadata(title="Test", abstract="Test")
         venue = VenueClassification(venue="EDM", confidence=0.85, reasoning="test")
-        review = ReviewOutput()
+        # J1: this used to pass a bare ReviewOutput() — i.e. it asserted
+        # that scoring an EMPTY review works. That is the defect, not the
+        # contract: the scoring prompt is built from the strengths and
+        # weaknesses lists alone. Clamping is what this test is for, so
+        # give it a complete review.
+        review = ReviewOutput(strengths=["Good"], weaknesses=["Bad"])
 
         scores = scorer.score("text", metadata, venue, review)
         for s in scores:
             assert 1 <= s.score <= 10
+
+    def test_refuses_to_score_a_review_missing_weaknesses(self):
+        """J1: a truncated review keeps the praise and loses the
+        criticism, so scoring it produced a systematically inflated
+        result (+0.83 across 21% of all historical runs)."""
+        import pytest
+
+        from lsar.models import PaperMetadata, VenueClassification
+
+        scorer = DimensionalScorer(MagicMock(), {})
+        metadata = PaperMetadata(title="Test", abstract="Test")
+        venue = VenueClassification(venue="EDM", confidence=0.85, reasoning="test")
+
+        with pytest.raises(ValueError, match="weaknesses"):
+            scorer.score(
+                "text", metadata, venue,
+                ReviewOutput(strengths=["Good"], weaknesses=[]),
+            )
+        with pytest.raises(ValueError, match="strengths"):
+            scorer.score(
+                "text", metadata, venue,
+                ReviewOutput(strengths=[], weaknesses=["Bad"]),
+            )
+        with pytest.raises(ValueError):
+            scorer.score("text", metadata, venue, ReviewOutput())
 
     def test_default_scores_on_failure(self):
         mock_llm = MagicMock()

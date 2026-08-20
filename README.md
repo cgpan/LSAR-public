@@ -1,139 +1,227 @@
 # LSAR — Learning Science Auto-Reviewer
 
-An automated, agentic paper reviewer for learning science conferences. LSAR ingests academic PDFs, identifies the target venue, retrieves related work, and produces structured, venue-specific reviews with dimensional scoring.
+An automated, agentic paper reviewer for learning science venues. LSAR ingests an
+academic PDF, identifies the target venue, retrieves related work, and produces a
+structured, venue-specific review with dimensional scoring — and, where a
+calibrated anchor corpus exists, an accept/reject threshold derived from papers
+that venue actually published.
 
-## Supported Venues
+> **Version 0.4.** Twelve venues across conferences and journals, calibrated
+> accept thresholds for four of them, and a set of deterministic guards added
+> after a defect that had been silently inflating scores (see
+> [Known issues](#known-issues-read-this-if-you-have-older-scores)).
 
-| Abbreviation | Full Name | Publisher |
-|---|---|---|
-| **AIED** | Artificial Intelligence in Education | Springer LNAI/LNCS |
-| **EDM** | Educational Data Mining | IEDMS / Zenodo |
-| **L@S** | ACM Learning at Scale | ACM Digital Library |
-| **LAK** | Learning Analytics & Knowledge | ACM Digital Library |
+## Supported venues
+
+| Abbrev. | Full name | Type | Calibrated gate |
+|---|---|---|---|
+| **AIED** | International Conference on Artificial Intelligence in Education | Conference | — |
+| **EDM** | International Conference on Educational Data Mining | Conference | **6.3** (P25, n=15) |
+| **L@S** | ACM Conference on Learning at Scale | Conference | — |
+| **LAK** | International Conference on Learning Analytics & Knowledge | Conference | — |
+| **AERA Open** | AERA Open | Journal | **6.6** (P25, n=11) |
+| **JEDM** | Journal of Educational Data Mining | Journal | **5.15** (P25, n=10) |
+| **JLA** | Journal of Learning Analytics | Journal | **5.4** (P25, n=9) |
+| **JEBS** | Journal of Educational and Behavioral Statistics | Journal | — |
+| **JEM** | Journal of Educational Measurement | Journal | — |
+| **JREE** | Journal of Research on Educational Effectiveness | Journal | — |
+| **MBR** | Multivariate Behavioral Research | Journal | — |
+| **Psychometrika** | Psychometrika | Journal | — |
+
+## What a calibrated gate is, and what it is not
+
+A raw LLM review score means very little on its own — nothing anchors "6.5" to
+any real standard. LSAR calibrates by reviewing papers a venue **actually
+published** and taking the 25th percentile of their scores. A submission scoring
+below that sits below the weakest quartile of what that venue accepted.
+
+The thresholds live in [`calibration/anchors_edm.yaml`](calibration/anchors_edm.yaml),
+along with per-dimension cutoffs, the full score distributions, and the venue
+weight vectors used. Three things to be honest about:
+
+- **Single reviews are noisy.** Measured test–retest MAD is **1.9** across 4
+  repeated pairs. For a borderline verdict, sample several reviews and take the
+  median rather than trusting one draw.
+- **The anchor corpora are small** (9–15 papers per venue). These are working
+  thresholds, not population parameters.
+- **A gate is not a verdict.** It says where a paper falls relative to a small
+  sample of published work under one reviewer configuration. It is a triage
+  signal for authors, not a decision.
+
+Rebuilding the calibration for a venue of your own is a three-step loop:
+
+```bash
+# 1. Fetch accepted papers from an OJS-based journal
+python scripts/calibration_fetch_ojs.py \
+    --base https://jla.example.org/index.php/JLA --slug jla --max 12
+
+# 2. Review them (writes scores.json per paper under outputs/)
+python scripts/batch_review.py Papers/calibration_anchors/ --venue JLA
+
+# 3. Compute the thresholds and rewrite calibration/anchors_edm.yaml
+python scripts/calibration_analyze.py
+```
+
+`calibration_analyze.py` takes no arguments: it reads every `scores.json`
+under `outputs/` against the manifest in `Papers/calibration_anchors/` and
+writes the gate proposal. Venue-specific fetchers exist for ERIC-indexed
+(`calibration_fetch_aera_open.py`) and JEDM (`calibration_fetch_jedm.py`)
+sources; `calibration_reanchor_venue.py` re-scores an existing corpus under a
+different review template, which is how the AERA Open threshold was corrected.
 
 ## Architecture
 
-LSAR implements a 6-stage sequential pipeline:
+Six sequential stages; each writes to `outputs/{paper_id}/`, so a single stage can
+be re-run without repeating the pipeline.
 
 ```
-PDF ──► [Stage 1] ──► [Stage 2] ──► [Stage 3] ──► [Stage 4] ──► [Stage 5] ──► [Stage 6] ──► Report
-        Ingestion     Venue ID      Related       Review        Scoring       Assembly
-        PDF→MD        Classify      Work Search   Generation    8 Dimensions  MD+JSON+PDF
+PDF ─► [1] Ingestion ─► [2] Venue ID ─► [3] Related Work ─► [4] Review ─► [5] Scoring ─► [6] Assembly ─► Report
+        PDF→Markdown      classify        search+rank        generate      8 dimensions   MD+JSON+PDF
 ```
 
-Each stage saves intermediate outputs to `outputs/{paper_id}/`, enabling re-runs of individual stages without re-executing the full pipeline.
+**Model tiering.** Stages differ in how much reasoning they need, and cost
+follows. Ingestion, venue classification and related-work search default to a
+cheap tier; **review generation and scoring are pinned to the stronger tier
+because the calibration was measured with it** — changing those two invalidates
+the thresholds above, and `config.yaml` logs a warning if you do.
 
 ## Setup
 
-**Requires Python >= 3.10**
-
-### 1. Install Dependencies
+Requires Python >= 3.10.
 
 ```bash
 pip install -r requirements.txt
+cp .env.example .env          # then put your keys in .env, NOT in .env.example
 ```
 
-### 2. Configure API Keys
+`.env.example` is tracked by git; `.env` is not. Keep real keys in `.env`.
 
-```bash
-cp .env.example .env
-# Edit .env with your API keys
-```
+At least one LLM provider is required:
 
-Required keys (at least one LLM provider):
-- `ANTHROPIC_API_KEY` — for Claude models
-- `OPENAI_API_KEY` — for GPT models
-- `MINIMAX_API_KEY` — for MiniMax models (default provider in `config.yaml`)
+| Variable | Used for |
+|---|---|
+| `DEEPSEEK_API_KEY` | DeepSeek models (default provider in `config.yaml`) |
+| `ANTHROPIC_API_KEY` | Claude models |
+| `OPENAI_API_KEY` | GPT models |
+| `MINIMAX_API_KEY` | MiniMax models |
+| `TAVILY_API_KEY` | web search for related work (optional) |
+| `SERPAPI_API_KEY` | alternative web search (optional) |
+| `SEMANTIC_SCHOLAR_API_KEY` | higher S2 rate limits (optional) |
+| `LSAR_CONTACT` | contact string sent when fetching from academic indexes (optional) |
 
-Optional keys:
-- `TAVILY_API_KEY` — for web search
-- `SERPAPI_API_KEY` — alternative web search
-- `SEMANTIC_SCHOLAR_API_KEY` — for higher rate limits
-
-### 3. Configuration
-
-Edit `config.yaml` to adjust LLM provider, search settings, scoring weights, and output formats.
+Edit `config.yaml` for provider, per-stage models, search settings, scoring
+weights and output formats.
 
 ## Usage
 
-### Single Paper Review
-
 ```bash
+# Single paper
 python scripts/run_review.py paper.pdf --venue EDM
-```
 
-Options:
-- `--venue {AIED,EDM,L@S,LAK,auto}` — Target venue (default: `auto` for auto-detection)
-- `--config path/to/config.yaml` — Custom config file
-- `--output-dir path/to/output/` — Custom output directory
-- `--force` — Re-run all stages (ignore cached outputs)
-- `-v` / `--verbose` — Enable debug logging
+# Auto-detect the venue
+python scripts/run_review.py paper.pdf --venue auto
 
-### Batch Review
-
-```bash
-# Review all PDFs in a directory
+# Every PDF in a directory
 python scripts/batch_review.py ./papers/ --venue auto
 
-# Review from a CSV manifest
+# From a CSV manifest of `pdf_path,venue` rows
 python scripts/batch_review.py manifest.csv
 ```
 
-CSV format: `pdf_path,venue` (one paper per row).
+Options for `run_review.py`: `--venue`, `--config`, `--output-dir`, `--force`
+(ignore cached stage outputs), `-v/--verbose`.
 
 ## Output
 
-Reviews are saved to `outputs/{paper_id}/` and include:
+Written to `outputs/{paper_id}/`:
 
-- `paper.md` — Converted paper in Markdown
-- `metadata.json` — Extracted paper metadata
-- `venue_classification.json` — Venue detection results
-- `related_works.json` — Retrieved related papers with relevance scores
-- `review.md` / `review.json` — Structured review
-- `scores.json` — Dimensional scores and overall recommendation
-- `LSAR_Review_Report.md` — Final assembled report
-- `LSAR_Review_Report.json` — Machine-readable report
+| File | Contents |
+|---|---|
+| `paper.md` | the PDF converted to Markdown |
+| `metadata.json` | title, authors, abstract as extracted |
+| `venue_classification.json` | detected venue and confidence |
+| `related_works.json` | retrieved papers with relevance scores |
+| `review.md` / `review.json` | the structured review |
+| `scores.json` | per-dimension scores and overall recommendation |
+| `LSAR_Review_Report.md` / `.json` | assembled report |
 
-## Integration with EDM-ARS
+`outputs/` is gitignored. Reviewed papers and their extracted text stay on your
+machine — do not commit them, since the extraction is a copy of someone else's
+copyrighted work.
 
-[EDM-ARS](https://github.com/cgpan/edm-ars-public) (Educational Data Mining Auto-Research System) is a companion tool that automatically generates research papers for EDM venues. LSAR can review EDM-ARS output to provide rapid feedback on generated drafts.
+## Review dimensions
 
-### Workflow
-
-1. Generate a paper draft with EDM-ARS (produces a PDF).
-2. Run LSAR to review the generated paper:
-   ```bash
-   python scripts/run_review.py edm_ars_output.pdf --venue EDM
-   ```
-3. Use LSAR's review feedback to iteratively improve the EDM-ARS generation prompts or paper content.
-
-This creates a generate-then-review loop that helps identify structural, methodological, or presentation weaknesses in auto-generated research drafts before human review.
-
-## Review Dimensions
-
-| # | Dimension | Extra Weight For |
+| # | Dimension | Weighted up for |
 |---|---|---|
 | 1 | Relevance | LAK |
-| 2 | Novelty | AIED, EDM |
-| 3 | Theoretical/Conceptual Grounding | LAK, AIED Track 2 |
-| 4 | Methodological Rigor | EDM, L@S |
-| 5 | Empirical Support / Results | EDM, L@S |
+| 2 | Novelty | AIED, EDM, JEDM |
+| 3 | Theoretical / Conceptual Grounding | LAK, AIED Track 2 |
+| 4 | Methodological Rigor | EDM, L@S, JEDM |
+| 5 | Empirical Support / Results | EDM, L@S, JEDM |
 | 6 | Significance & Impact | L@S, LAK |
 | 7 | Ethics, Fairness & Equity | AIED Track 3, LAK, EDM |
-| 8 | Clarity of Communication | All |
+| 8 | Clarity of Communication | all venues |
+
+Journal venues use their own weight vectors; see `venue_criteria/*.yaml`.
+
+## Known issues — read this if you have older scores
+
+**J1 (fixed in 0.4.0): truncated reviews were scored as strong accepts.**
+Roughly **21% of reviews** generated before this fix were cut off at the
+Strengths/Weaknesses boundary, and the scorer read the missing critique as
+nothing-to-criticise — inflating those scores by about **+0.83**. If you have
+LSAR scores from v0.3.0 or earlier, check the review body for completeness before
+relying on them; a suspiciously high score on a short review is the signature.
+Write-up: [`docs/j1_truncated_review_defect.md`](docs/j1_truncated_review_defect.md).
+
+Now guarded three ways: the LLM client raises on a truncated or empty response,
+the reviewer rejects a review missing required sections, and the scorer refuses to
+score one.
+
+**I4: the AERA Open threshold moved from 7.3 to 6.6** once anchors were reviewed
+under a venue-appropriate template instead of the conference one. Any AERA Open
+gate result from before that re-anchor used the wrong threshold.
+Write-up: [`docs/i4_aera_open_reanchor.md`](docs/i4_aera_open_reanchor.md).
+
+## Development
+
+```bash
+pytest tests/ -q                        # 173 tests
+ruff check lsar/ tests/
+python scripts/audit_public_paths.py    # pre-publication hygiene gate
+```
+
+`audit_public_paths.py` scans tracked files for credentials, machine-specific
+paths and personal identifiers, and exits non-zero on a finding. `--history`
+scans every blob in git history, because sanitising a file at HEAD does not
+unpublish what an older commit still serves. Run it before any push.
+
+## Companion project
+
+[EDM-ARS](https://github.com/cgpan/edm-ars-public) generates educational data
+mining papers end to end. LSAR reviews them, which closes a generate-then-review
+loop: EDM-ARS can gate its own output on an LSAR score before a human ever reads
+it. The two are independent — neither requires the other.
 
 ## Disclaimer
 
-This tool is intended to provide rapid, constructive feedback to help authors improve their work. It should **not** be used as a substitute for human peer review. See the full disclaimer in generated reports.
+LSAR gives authors rapid, structured feedback. It is **not** a substitute for
+human peer review, and it should not be used to make acceptance decisions. Its
+scores carry real measurement noise (MAD 1.9), its calibration rests on small
+anchor samples, and it has had at least one defect that silently inflated scores
+for months. Treat its output as a fast second opinion.
 
-## Future Work
+## Credits and citation
 
-- Multi-agent review with diverse reviewer personas
-- Fine-tuned scoring model trained on historical review data
-- Web UI for interactive review exploration
-- Integration with conference submission systems
-- Support for additional venues and disciplines
+Developed **in collaboration with [Claude Code](https://claude.com/claude-code)**,
+Anthropic's agentic coding tool, which contributed to the architecture,
+implementation, calibration tooling and verification layers.
+
+For methodology and system design, see the technical report:
+
+> **EDM-ARS: An Automated Research System for Educational Data Mining.**
+> <https://arxiv.org/pdf/2603.18273>
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).

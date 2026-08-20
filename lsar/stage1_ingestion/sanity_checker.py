@@ -19,7 +19,7 @@ class SanityChecker:
     MIN_WORD_COUNT = 2000
     MIN_SECTIONS = 3
     MIN_PAGES = 3
-    MAX_PAGES = 25
+    MAX_PAGES = 60  # journal manuscripts (APA double-spaced) run long; slide decks still exceed this
 
     def check(self, markdown_text: str, metadata: PaperMetadata) -> tuple[bool, str]:
         """Run all sanity checks on the document.
@@ -74,8 +74,21 @@ class SanityChecker:
         text_lower = markdown_text.lower()
         has_refs = any(
             marker in text_lower
-            for marker in ["# references", "## references", "### references", "bibliography"]
+            for marker in [
+                "# references",
+                "## references",
+                "### references",
+                "**references**",  # bold heading (classic/plain-text conversion)
+                "bibliography",
+            ]
         )
+        if not has_refs:
+            # Heading on its own line without markdown markup (raw fitz path)
+            import re
+
+            has_refs = bool(
+                re.search(r"^\s*references\s*$", text_lower, re.MULTILINE)
+            )
         if not has_refs:
             # Also check for numbered reference patterns like [1], [2], etc.
             import re

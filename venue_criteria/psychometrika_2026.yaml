@@ -1,0 +1,36 @@
+venue:
+  abbreviation: PSYCHOMETRIKA
+  full_name: Psychometrika
+  year: 2026
+  type: journal
+  family: measurement-methods
+  publisher: null
+  ranking: null
+format:
+  template: APA 7th manuscript (double-spaced)
+  target_words: 8000
+  word_range:
+  - 6000
+  - 12000
+  pages_include_references: true
+review_process:
+  blind: double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 500-1500 words of detailed, constructive feedback
+topics:
+- quantitative psychology and psychometric theory
+- novel models/estimators with proofs or strong simulation
+- highest technical bar of this set
+journal_expectations:
+- 'Depth over novelty-salesmanship: full literature synthesis, not an annotated list'
+- Reproducible methods detail; every decision rule stated with its citation
+- Robustness/sensitivity analyses expected, not optional
+- Claims sized to evidence; overclaim is the primary rejection driver
+- Contribution must survive the 'so what' test for the journal's readership
+calibration:
+  calibrated: false
+  note: NO anchor corpus reviewed for this venue yet - scores are ADVISORY and must
+    not be compared to the EDM-conference calibrated threshold. See EDM-ARS backlog
+    C4.

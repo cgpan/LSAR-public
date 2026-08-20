@@ -7,6 +7,7 @@ related work context, review criteria, and anti-bias instructions.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Optional
 
 from jinja2 import Environment, FileSystemLoader
 
@@ -80,8 +81,79 @@ related work context provided below.]
 class PromptBuilder:
     """Constructs venue-specific review prompts."""
 
+    #: Anchor file relative to the project root — the single source of
+    #: truth for "is this venue calibrated?" (the venue_criteria YAMLs
+    #: carry a hand-maintained `calibrated:` flag that has drifted).
+    ANCHORS_RELPATH = "calibration/anchors_edm.yaml"
+
     def __init__(self, config: dict):
         self.templates_dir = Path(__file__).parent / "templates"
+        self.config = config or {}
+        self._anchored_venues: Optional[set[str]] = None
+
+    #: Venues whose anchors were reviewed under the NEUTRAL calibration
+    #: note below. Every other journal keeps the legacy note verbatim.
+    #:
+    #: A venue's calibrated threshold is only comparable to scores
+    #: produced under the same prompt. The first version of this fix
+    #: swapped the note for the whole journal set, which would have
+    #: silently invalidated JEDM (P25 5.15) and JLA (P25 5.4) — venues
+    #: that are NOT being re-anchored. Moving a venue into this set
+    #: REQUIRES re-running its anchor batch
+    #: (scripts/calibration_reanchor_venue.py).
+    NEUTRAL_NOTE_VENUES = frozenset({"AERA_OPEN"})
+
+    def _calibration_note(self, venue: str) -> str:
+        """Venue-appropriate calibration paragraph for the system prompt.
+
+        The neutral note deliberately says NOTHING about where the
+        threshold sits or what published papers score. An earlier draft
+        told the reviewer to "calibrate to what a published {venue}
+        paper actually looks like" — which is circular when the papers
+        being scored ARE that venue's published anchors, and would have
+        inflated the very distribution it was meant to measure.
+        """
+        if venue.upper() in self.NEUTRAL_NOTE_VENUES:
+            return (
+                "IMPORTANT SCORING NOTE: score the manuscript on its own "
+                "merits across the full 1-10 scale. Do not aim for any "
+                "particular overall value and do not decide accept/reject "
+                "— publication thresholds are applied programmatically "
+                "elsewhere and are not part of your task.\n\n"
+            )
+        # Legacy note, kept byte-identical for every venue calibrated
+        # under it (JEDM, JLA) and for the uncalibrated journals.
+        return (
+            f"IMPORTANT CALIBRATION NOTE: no anchored score calibration exists for "
+            f"{venue}; apply the venue criteria provided and score on the same 1-10 "
+            f"scale, knowing the score is advisory.\n\n"
+        )
+
+    def _venue_is_anchored(self, venue: str) -> bool:
+        """True when the anchor file carries a P25 for this venue.
+
+        Never raises: an unreadable anchor file means "not anchored",
+        which yields the conservative advisory note.
+        """
+        if self._anchored_venues is None:
+            found: set[str] = set()
+            try:
+                import yaml
+
+                from lsar.utils.file_io import get_project_root
+
+                path = get_project_root() / self.ANCHORS_RELPATH
+                data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+                for name, block in (data.get("venues") or {}).items():
+                    if isinstance(block, dict) and block.get("p25") is not None:
+                        found.add(str(name).upper())
+                # The conference-level P25 anchors EDM itself.
+                if data.get("overall_p25_full") is not None:
+                    found.add("EDM")
+            except Exception as exc:  # noqa: BLE001 — advisory fallback
+                logger.warning("Could not read anchor calibration: %s", exc)
+            self._anchored_venues = found
+        return venue.upper() in self._anchored_venues
 
     def build_review_prompt(
         self,
@@ -146,6 +218,19 @@ class PromptBuilder:
         Returns:
             System prompt string.
         """
+        journal_venues = {"JEDM", "JLA", "JEM", "JEBS", "MBR",
+                          "PSYCHOMETRIKA", "JREE", "AERA_OPEN"}
+        if venue.upper() in journal_venues:
+            calibration_note = self._calibration_note(venue)
+            return (
+                f"You are an experienced associate editor and reviewer for {venue}, a "
+                f"peer-reviewed journal. You review full-length manuscripts (~8000 words) "
+                f"to journal standards: depth of literature synthesis, reproducible methods "
+                f"detail, robustness evidence, and claims sized to evidence. Overclaim is "
+                f"the primary rejection driver; a rigorous, well-bounded contribution with "
+                f"honest limitations can merit acceptance even without flashy novelty.\n\n"
+                + calibration_note
+            )
         return (
             f"You are a senior program committee member for {venue}, with 10+ years of experience "
             f"reviewing papers in educational data mining, learning analytics, and AI in education. "
@@ -284,6 +369,36 @@ class PromptBuilder:
                 "- Below borderline (avg 4-5): No clear connection to scale, or fundamental "
                 "methodological issues"
             ),
+            "AERA_OPEN": (
+                "SCORING ANCHORS FOR AERA OPEN:\n"
+                "AERA Open is a generalist education research journal. It rewards "
+                "well-identified, carefully bounded evidence on consequential questions "
+                "over methodological novelty. Judge the manuscript against journal "
+                "standards for its own design.\n\n"
+                "Example score profiles for AERA Open-accepted papers:\n"
+                "- Strong accept (avg 8+): Consequential question + credible identification "
+                "with assumptions defended and probed + thorough robustness evidence + "
+                "synthesis-quality literature framing + claims sized precisely to evidence\n"
+                "- Accept (avg 7): Sound design on a question that matters + adequate "
+                "sensitivity analyses + honest limitations, even if the method is entirely "
+                "standard and the finding partly confirms prior work\n"
+                "- Revise-and-resubmit / borderline (avg 6): Real contribution, but "
+                "identification assumptions under-examined, robustness thin, or "
+                "implications reaching past the design\n"
+                "- Below borderline (avg 4-5): Claims the design cannot support, "
+                "unexamined confounding, or a contribution that fails the 'so what' test "
+                "for a policy-facing readership\n\n"
+                "Two calibration notes specific to this venue: an established estimator "
+                "applied rigorously to national survey or administrative data is a full "
+                "contribution here (standard-but-well-executed is not itself a weakness), "
+                "and a precisely-estimated null reported AS a null is publishable. "
+                "Neither note reduces your scrutiny of the evidence: verify that every "
+                "reported number is supported by the analysis described, that robustness "
+                "claims name the specific checks run, and that abstract and discussion "
+                "claims do not exceed what the design identifies. Unsupported or "
+                "unverifiable quantitative claims are a Methodological Rigor and "
+                "Empirical Support failure at any venue."
+            ),
             "LAK": (
                 "SCORING ANCHORS FOR LAK:\n"
                 "LAK requires a strong connection to learning analytics — the work must close "
@@ -311,15 +426,37 @@ class PromptBuilder:
         logger.warning("Template not found for %s, using default", venue)
         return ""
 
+    #: Venues with a purpose-written review template. Everything else
+    #: falls back to the EDM conference template, which frames venue fit
+    #: against the EDM CFP — fine for EDM, WRONG for a journal. The
+    #: fallback is logged (see below) because it was silently wrong for
+    #: AERA_OPEN for a full calibration batch plus a live gated run.
+    #:
+    #: WARNING: adding a template for an already-CALIBRATED venue
+    #: INVALIDATES its anchored threshold — the anchors were reviewed
+    #: under the old framing. Template changes and re-anchoring ship
+    #: together or not at all. JEDM and JLA are calibrated on the EDM
+    #: fallback today; give them templates only with a re-anchor batch.
+    TEMPLATE_MAP = {
+        "AIED": "aied_template.md",
+        "EDM": "edm_template.md",
+        "L@S": "las_template.md",
+        "LAK": "lak_template.md",
+        "AERA_OPEN": "aera_open_template.md",
+    }
+
     def _get_template_name(self, venue: str) -> str:
         """Map venue to template filename."""
-        mapping = {
-            "AIED": "aied_template.md",
-            "EDM": "edm_template.md",
-            "L@S": "las_template.md",
-            "LAK": "lak_template.md",
-        }
-        return mapping.get(venue, "edm_template.md")
+        name = self.TEMPLATE_MAP.get(venue)
+        if name is None:
+            logger.warning(
+                "No review template for venue %s; falling back to "
+                "edm_template.md — this review frames venue fit against "
+                "the EDM conference CFP.",
+                venue,
+            )
+            return "edm_template.md"
+        return name
 
     def _format_related_work(self, related_work: RelatedWork) -> str:
         """Format related work for inclusion in the prompt."""

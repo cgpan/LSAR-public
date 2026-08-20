@@ -85,7 +85,8 @@ class VenueClassifier:
         else:
             combined_confidence = max(0.3, llm_confidence - 0.15)
 
-        venue = llm_venue if llm_venue in ["AIED", "EDM", "L@S", "LAK"] else heuristic_top
+        known = set(self.venue_criteria.keys()) or {"AIED", "EDM", "L@S", "LAK"}
+        venue = llm_venue if llm_venue in known else heuristic_top
         track = llm_track if venue == "AIED" else None
 
         result = VenueClassification(

@@ -87,6 +87,21 @@ class DimensionalScorer:
         """
         logger.info("Generating dimensional scores for venue %s", venue.venue)
 
+        # J1 (2026-08-07): this prompt is built ONLY from the strengths
+        # and weaknesses lists, so a review missing either half is
+        # scored on what survived. Truncated reviews (21% of all runs,
+        # cut off at the Strengths/Weaknesses boundary) therefore scored
+        # +0.83 too high and reached live gates and published anchor
+        # sets. Stage 4 now rejects incomplete reviews; this is the
+        # backstop for any other caller.
+        if not review.strengths or not review.weaknesses:
+            raise ValueError(
+                "cannot score a review missing its "
+                f"{'strengths' if not review.strengths else 'weaknesses'} "
+                "— the scoring prompt is built from those lists alone, so "
+                "the result would be a score computed from half a review"
+            )
+
         # Build scoring prompt with review context
         dimensions_desc = "\n".join(
             f"{i + 1}. **{name}**: {desc}" for i, (name, desc) in enumerate(DIMENSIONS)

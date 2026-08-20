@@ -23,7 +23,11 @@ from lsar.utils.file_io import (
     read_json,
     read_markdown,
 )
-from lsar.utils.llm_client import create_llm_client
+from lsar.utils.llm_client import (
+    check_calibration_pin,
+    create_llm_client,
+    resolve_stage_model,
+)
 from lsar.utils.logger import get_logger
 from lsar.utils.search_client import UnifiedSearchClient
 
@@ -41,8 +45,24 @@ class LSARPipeline:
         """
         self.config = load_config(config_path)
         self.llm_client = create_llm_client(self.config)
+        # Per-stage client cache for model tiering (llm.stage_models):
+        # keyed by resolved model string so stages sharing a model share
+        # one client. The default client above covers unlisted stages.
+        self._stage_clients: dict[str, object] = {
+            resolve_stage_model(self.config, None): self.llm_client
+        }
         self.search_client = UnifiedSearchClient(self.config)
         logger.info("LSAR Pipeline initialized")
+
+    def _stage_client(self, stage: str):
+        """Return the LLM client for a pipeline stage (tier-aware)."""
+        model = resolve_stage_model(self.config, stage)
+        check_calibration_pin(stage, model)
+        if model not in self._stage_clients:
+            self._stage_clients[model] = create_llm_client(
+                self.config, stage=stage
+            )
+        return self._stage_clients[model]
 
     def run(
         self,
@@ -74,6 +94,11 @@ class LSARPipeline:
         logger.info("Output: %s", output_dir)
         logger.info("=" * 60)
 
+        # K1: start a fresh token-measurement window for this review.
+        from lsar.utils.llm_client import reset_usage_log
+
+        reset_usage_log()
+
         # Stage 1: Ingestion
         logger.info("Stage 1: PDF Ingestion")
         markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
@@ -104,12 +129,63 @@ class LSARPipeline:
             metadata, venue_result, related_work, review, scores, output_dir
         )
 
+        self._write_review_cost(output_dir)
+
         logger.info("=" * 60)
         logger.info("Review complete!")
         logger.info("Report: %s", output_dir / "LSAR_Review_Report.md")
         logger.info("=" * 60)
 
         return report_md, report_json
+
+    def _write_review_cost(self, output_dir: Path) -> None:
+        """Write measured token usage for this review (K1).
+
+        Reviewing is a real share of the cost of producing a paper — the
+        gate can run up to 3 sampled reviews per cycle — and none of it
+        was previously measured. Counts are raw; pricing is applied by
+        the consumer so a rate change re-prices history.
+        """
+        try:
+            import json as _json
+
+            from lsar.utils.llm_client import drain_usage_log
+
+            calls = drain_usage_log()
+            if not calls:
+                return
+            payload = {
+                "n_calls": len(calls),
+                "prompt_tokens": sum(c["prompt_tokens"] for c in calls),
+                "completion_tokens": sum(c["completion_tokens"] for c in calls),
+                "cached_prompt_tokens": sum(
+                    c["cached_prompt_tokens"] for c in calls
+                ),
+                "by_model": {},
+                "calls": calls,
+                "note": (
+                    "MEASURED provider usage for one LSAR review. Prompt and "
+                    "completion are separate because they price differently."
+                ),
+            }
+            for c in calls:
+                m = payload["by_model"].setdefault(
+                    c["model"], {"n_calls": 0, "prompt_tokens": 0,
+                                 "completion_tokens": 0}
+                )
+                m["n_calls"] += 1
+                m["prompt_tokens"] += c["prompt_tokens"]
+                m["completion_tokens"] += c["completion_tokens"]
+            (output_dir / "token_usage.json").write_text(
+                _json.dumps(payload, indent=2), encoding="utf-8"
+            )
+            logger.info(
+                "Token usage: %d calls, %d in / %d out (%d cached)",
+                payload["n_calls"], payload["prompt_tokens"],
+                payload["completion_tokens"], payload["cached_prompt_tokens"],
+            )
+        except Exception as exc:  # noqa: BLE001 — accounting is never fatal
+            logger.warning("Token usage not recorded: %s", exc)
 
     # --- Stage runners with caching ---
 
@@ -126,7 +202,9 @@ class LSARPipeline:
 
         from lsar.stage1_ingestion import run_stage1
 
-        return run_stage1(pdf_path, output_dir, self.config, self.llm_client)
+        return run_stage1(
+            pdf_path, output_dir, self.config, self._stage_client("ingestion")
+        )
 
     def _run_or_load_stage2(
         self,
@@ -146,7 +224,12 @@ class LSARPipeline:
         from lsar.stage2_venue_classifier import run_stage2
 
         return run_stage2(
-            markdown_text, metadata, output_dir, self.config, self.llm_client, user_venue
+            markdown_text,
+            metadata,
+            output_dir,
+            self.config,
+            self._stage_client("venue_classification"),
+            user_venue,
         )
 
     def _run_or_load_stage3(
@@ -171,7 +254,7 @@ class LSARPipeline:
                 metadata,
                 output_dir,
                 self.config,
-                self.llm_client,
+                self._stage_client("related_work"),
                 self.search_client,
             )
         except Exception as e:
@@ -201,7 +284,13 @@ class LSARPipeline:
         from lsar.stage4_review_generation import run_stage4
 
         return run_stage4(
-            markdown_text, metadata, venue, related_work, output_dir, self.config, self.llm_client
+            markdown_text,
+            metadata,
+            venue,
+            related_work,
+            output_dir,
+            self.config,
+            self._stage_client("review"),
         )
 
     def _run_or_load_stage5(
@@ -224,13 +313,19 @@ class LSARPipeline:
             from lsar.stage5_scoring import run_stage5
 
             return run_stage5(
-                markdown_text, metadata, venue, review, output_dir, self.config, self.llm_client
+                markdown_text,
+                metadata,
+                venue,
+                review,
+                output_dir,
+                self.config,
+                self._stage_client("scoring"),
             )
         except Exception as e:
             logger.error("Stage 5 failed: %s. Using default scores.", e)
             from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
 
-            scorer = DimensionalScorer(self.llm_client, self.config)
+            scorer = DimensionalScorer(self._stage_client("scoring"), self.config)
             default_dims = scorer._default_scores()
             from lsar.stage5_scoring.score_calibrator import ScoreCalibrator
 

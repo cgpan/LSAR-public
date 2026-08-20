@@ -15,6 +15,16 @@ from lsar.utils.logger import get_logger
 logger = get_logger("lsar.stage4.reviewer")
 
 
+class IncompleteReviewError(RuntimeError):
+    """A generated review lacks the sections the scorer depends on.
+
+    J1 (2026-08-07): 21% of all LSAR reviews had no weaknesses — the
+    generation was cut off at the Strengths/Weaknesses boundary — and
+    those reviews scored +0.83 higher than complete ones. They reached
+    published calibrations (5 of 10 JLA anchors) and gate decisions.
+    """
+
+
 class Reviewer:
     """Generates structured reviews using an LLM."""
 
@@ -53,7 +63,36 @@ class Reviewer:
         # Parse into structured output
         review_output = self._parse_review(review_markdown)
 
+        # J1: a review with no weaknesses is not a review. The token cap
+        # used to cut generations off between "## 3. Strengths" and
+        # "## 4. Weaknesses"; the result parsed cleanly, scored on
+        # strengths alone, and came out ~0.8 points too high. The
+        # downstream scorer reads ONLY these two lists, so this is the
+        # last place the defect is cheap to catch.
+        self._assert_review_is_complete(review_output, review_markdown)
+
         return review_output, review_markdown
+
+    def _assert_review_is_complete(
+        self, review: ReviewOutput, markdown: str
+    ) -> None:
+        """Raise when a parsed review is missing its evaluative halves."""
+        problems: list[str] = []
+        if not (markdown or "").strip():
+            problems.append("review text is empty")
+        if not review.strengths:
+            problems.append("no strengths parsed")
+        if not review.weaknesses:
+            problems.append("no weaknesses parsed")
+        if not problems:
+            return
+        raise IncompleteReviewError(
+            "refusing to score an incomplete review ("
+            + "; ".join(problems)
+            + f"; {len(markdown or '')} chars generated). A truncated or "
+            "unparseable review inflates the score because the scorer "
+            "reads only the strengths and weaknesses lists."
+        )
 
     def _parse_review(self, markdown: str) -> ReviewOutput:
         """Parse structured markdown review into ReviewOutput.

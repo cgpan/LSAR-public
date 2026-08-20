@@ -3,9 +3,29 @@
 
 # LLM settings
 llm:
-  provider: "minimax"             # or "openai" or "anthropic"
-  model: "MiniMax-M2.7"           # "claude-sonnet-4-20250514"
-  max_tokens: 4096
+  provider: "deepseek"            # minimax retired 2026-07-03
+  model: "deepseek-v4-pro"        # default for any stage not listed below
+  # Model tiering (2026-07-11): reasoning-light stages run on the cheap
+  # tier; the review + scoring stages are CALIBRATION-PINNED to
+  # deepseek-v4-pro — every anchored threshold (EDM 6.3, JEDM 5.15,
+  # JLA 5.4) was computed from reviews generated AND scored by that
+  # model. Changing 'review' or 'scoring' logs a warning and
+  # invalidates calibrated verdicts until anchors are re-reviewed.
+  stage_models:
+    ingestion: "deepseek-v4-flash"             # metadata extraction fallback
+    venue_classification: "deepseek-v4-flash"  # semantic venue match
+    related_work: "deepseek-v4-flash"          # queries + relevance + summaries
+    review: "deepseek-v4-pro"                  # PINNED (calibration)
+    scoring: "deepseek-v4-pro"                 # PINNED (calibration)
+  # J1 (2026-08-07): was 4096, which is BELOW what the review templates
+  # ask for (EDM: "200-500 words of detailed feedback per dimension" x 8
+  # dimensions), and reasoning models spend part of the budget before
+  # emitting any review. 21% of all reviews came back truncated between
+  # "## 3. Strengths" and "## 4. Weaknesses" — keeping the praise,
+  # losing the criticism — and scored +0.83 higher as a result.
+  # Truncation is now a hard error (TruncatedResponseError), so this
+  # ceiling must be high enough for a complete review.
+  max_tokens: 16384
   temperature: 0.3                # Low temperature for consistency
   retry_attempts: 3
   retry_delay_base: 2             # Exponential backoff base (seconds)
@@ -70,3 +90,19 @@ venues:
     criteria_file: "venue_criteria/las_2026.yaml"
   - name: "LAK"
     criteria_file: "venue_criteria/lak_2026.yaml"
+  - name: "JEDM"
+    criteria_file: "venue_criteria/jedm_2026.yaml"
+  - name: "JLA"
+    criteria_file: "venue_criteria/jla_2026.yaml"
+  - name: "JEM"
+    criteria_file: "venue_criteria/jem_2026.yaml"
+  - name: "JEBS"
+    criteria_file: "venue_criteria/jebs_2026.yaml"
+  - name: "MBR"
+    criteria_file: "venue_criteria/mbr_2026.yaml"
+  - name: "PSYCHOMETRIKA"
+    criteria_file: "venue_criteria/psychometrika_2026.yaml"
+  - name: "JREE"
+    criteria_file: "venue_criteria/jree_2026.yaml"
+  - name: "AERA_OPEN"
+    criteria_file: "venue_criteria/aera_open_2026.yaml"

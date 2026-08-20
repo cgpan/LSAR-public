@@ -18,6 +18,18 @@ from tenacity import (
 logger = logging.getLogger("lsar.retry")
 
 
+class TruncatedResponseError(RuntimeError):
+    """An LLM returned an empty or token-capped (partial) response.
+
+    J1: this used to be swallowed by ``content or ""``. Because the
+    review template puts Strengths before Weaknesses, a truncated
+    review loses its critical half and the downstream scorer — which
+    reads only the strengths/weaknesses lists — grades the paper on its
+    strengths alone. It is defined here so the default retry set can
+    include it without llm_client importing anything new.
+    """
+
+
 def _log_before_retry(retry_state: RetryCallState) -> None:
     """Log retry attempts at WARNING level."""
     fn_name = getattr(retry_state.fn, "__name__", "unknown")
@@ -60,7 +72,12 @@ def retry_api_call(
     """
     if retryable_exceptions is None:
         # Build default retryable exceptions from available packages
-        exc_types: list[type] = [TimeoutError, ConnectionError, OSError]
+        exc_types: list[type] = [
+            TimeoutError,
+            ConnectionError,
+            OSError,
+            TruncatedResponseError,
+        ]
 
         try:
             import httpx

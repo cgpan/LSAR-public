@@ -229,7 +229,7 @@ class TestSanityChecker:
             title="Test",
             abstract="This is a substantial abstract with more than fifty characters of content.",
             sections=["A", "B", "C"],
-            page_count=50,
+            page_count=80,  # journal cap is 60 (wave-2)
         )
         is_valid, reason = self.checker.check(LONG_TEXT, metadata)
         assert not is_valid

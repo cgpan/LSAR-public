@@ -4,7 +4,7 @@ build-backend = "setuptools.backends._legacy:_Backend"
 
 [project]
 name = "lsar"
-version = "0.3.0"
+version = "0.4.0"
 description = "Learning Science Auto-Reviewer — automated paper review for AIED, EDM, L@S, LAK"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,11 +12,6 @@ license = {text = "MIT"}
 authors = [
     {name = "Chenguang Pan"},
 ]
-
-[project.urls]
-Homepage = "https://github.com/cgpan/LSAR"
-Repository = "https://github.com/cgpan/LSAR"
-Issues = "https://github.com/cgpan/LSAR/issues"
 
 dependencies = [
     "anthropic>=0.39.0",
@@ -33,6 +28,11 @@ dependencies = [
     "semanticscholar>=0.8.0",
     "fpdf2>=2.8.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/cgpan/LSAR-public"
+Repository = "https://github.com/cgpan/LSAR-public"
+Issues = "https://github.com/cgpan/LSAR-public/issues"
 
 [project.optional-dependencies]
 dev = [

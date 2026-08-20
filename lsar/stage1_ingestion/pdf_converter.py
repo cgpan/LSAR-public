@@ -56,16 +56,41 @@ class PDFConverter:
         return anonymized
 
     def _convert_pymupdf4llm(self, pdf_path: Path) -> str:
-        """Convert using pymupdf4llm backend, with fitz fallback."""
+        """Convert using pymupdf4llm backend.
+
+        Fallback ladder (F-LSAR-ONNX-LAYOUT-CRASH, 2026-07-04): the
+        layout-model path (ONNX) crashes on some acmart PDFs with an
+        int32/int64 tensor error. Before degrading to raw fitz text
+        (which loses headings and breaks the abstract/section regexes),
+        retry in pymupdf4llm's classic mode (use_layout(False)) — no
+        layout model, headings inferred from font sizes.
+        """
         try:
             import pymupdf4llm
 
             return pymupdf4llm.to_markdown(str(pdf_path))
         except Exception as e:
             logger.warning(
-                "pymupdf4llm failed (%s); falling back to basic fitz extraction", e
+                "pymupdf4llm layout mode failed (%s); retrying classic mode", e
             )
-            return self._convert_fitz_fallback(pdf_path)
+        try:
+            import pymupdf4llm
+
+            if hasattr(pymupdf4llm, "use_layout"):
+                pymupdf4llm.use_layout(False)
+                try:
+                    return pymupdf4llm.to_markdown(str(pdf_path))
+                finally:
+                    try:
+                        pymupdf4llm.use_layout(True)
+                    except Exception:
+                        pass
+        except Exception as e:
+            logger.warning(
+                "pymupdf4llm classic mode failed (%s); falling back to "
+                "basic fitz extraction", e
+            )
+        return self._convert_fitz_fallback(pdf_path)
 
     def _convert_fitz_fallback(self, pdf_path: Path) -> str:
         """Fallback conversion using raw PyMuPDF (fitz)."""

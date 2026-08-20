@@ -30,5 +30,8 @@ outputs/*
 # Input papers (user-provided PDFs)
 Papers/
 
-# Internal development notes
-LSAR_Quick_Fix_Prompts.md
+# J1 quarantine: keep the explanation and the small score/review
+# evidence, not the full paper dumps.
+outputs_aborted_j1/**/paper.md
+outputs_aborted_j1/**/related_works.json
+outputs_aborted_j1/**/LSAR_Review_Report.md
