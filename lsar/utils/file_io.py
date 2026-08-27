@@ -56,13 +56,45 @@ def load_config(config_path: Optional[Path] = None) -> dict:
 
     config = read_yaml(config_path)
 
-    # Load .env file if it exists
-    env_path = config_path.parent / ".env"
-    if env_path.exists():
-        load_dotenv(env_path)
-        logger.debug("Loaded .env from %s", env_path)
+    _load_credentials(config_path)
 
     return config
+
+
+def _load_credentials(config_path: Path) -> None:
+    """Load .env, looking beside the config AND at the project root.
+
+    This used to look only beside the config file. Pass --config for a
+    config kept anywhere other than the project root -- a calibration
+    variant, a per-experiment override -- and no .env was found, so every
+    credential was silently absent. The provider then answered the empty
+    key with an authentication error, which reads as a provider outage or
+    a revoked key rather than as a missing file. That misdiagnosis cost
+    hours of chasing a rate limit that did not exist.
+
+    A .env beside the config still wins, so a genuinely per-config
+    environment is still possible; the project root is the fallback.
+    """
+    candidates = [config_path.parent / ".env"]
+    try:
+        root_env = get_project_root() / ".env"
+        if root_env not in candidates:
+            candidates.append(root_env)
+    except FileNotFoundError:
+        pass
+
+    for env_path in candidates:
+        if env_path.exists():
+            load_dotenv(env_path)
+            logger.debug("Loaded .env from %s", env_path)
+            return
+
+    logger.warning(
+        "No .env found (looked in %s). API keys must already be in the "
+        "environment, or every provider call will fail as an "
+        "authentication error.",
+        " and ".join(str(c.parent) for c in candidates),
+    )
 
 
 def read_json(path: Path) -> dict:

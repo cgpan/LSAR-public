@@ -317,8 +317,205 @@ class PromptBuilder:
         )
 
         anchors = self._get_scoring_anchors(venue)
+        venue_format = self._build_venue_format_block(venue)
+        rigor = (
+            self._build_inference_goal_rigor_block()
+            if self._rigor_conditioning_enabled()
+            else ""
+        )
 
-        return f"{critical}\n{procedure}\n{anchors}\n"
+        return f"{critical}\n{procedure}\n{anchors}\n{venue_format}\n{rigor}\n"
+
+    def _rigor_conditioning_enabled(self) -> bool:
+        """Whether B1's inference-goal conditioning is active.
+
+        Exposed as a switch so the rubric change can be A/B'd against the
+        anchor corpus of real published papers. An edit that lifts both
+        EDM-ARS output and published anchors is calibration drift, not an
+        improvement, and the only way to tell them apart is to run both
+        arms.
+
+        Env var wins over config so a single A/B run needs no file edit.
+        """
+        import os
+
+        override = os.environ.get("LSAR_CONDITION_RIGOR_ON_INFERENCE_GOAL")
+        if override is not None:
+            return override.strip().lower() not in ("0", "false", "no", "off")
+        config = getattr(self, "config", None) or {}
+        scoring = config.get("scoring") or {}
+        return bool(scoring.get("condition_rigor_on_inference_goal", True))
+
+    def _build_venue_format_block(self, venue: str) -> str:
+        """State the venue's OWN format rules, and forbid borrowing others'.
+
+        B4. Two format errors, both traceable to the reviewer having no
+        venue format facts to work from:
+
+        1. VENUE BLEED. A JEDM review criticised the paper for
+           "substantially exceeding the EDM 10-page full-paper limit". The
+           venue was JEDM (classified with confidence 1.0), and JEDM has a
+           word range, not a page limit. JEDM has no review template of its
+           own, so `_get_template_name` falls back to `edm_template.md` —
+           the EDM CONFERENCE template — and the conference's page limit
+           comes with it.
+
+        2. DOUBLE-SPACED MISREAD. The papers use `apa7` with the `man`
+           option, i.e. double-spaced manuscript format, where roughly 43
+           pages for ~7,500 words is exactly right. The reviewer read the
+           page count as bloat because nothing told it the manuscript was
+           double-spaced.
+
+        The facts were already in `venue_criteria/*.yaml` under `format`;
+        nothing was passing them to the reviewer.
+        """
+        criteria = self._venue_criteria(venue) or {}
+        fmt = criteria.get("format") or {}
+        if not fmt:
+            return (
+                "VENUE FORMAT:\n"
+                f"- No format rules are on file for {venue}. Do NOT apply another "
+                "venue's page or word limits, and do NOT comment on length.\n"
+            )
+
+        lines = [f"VENUE FORMAT — {venue} (apply THESE rules and no others):"]
+        template = fmt.get("template")
+        if template:
+            lines.append(f"- Manuscript format: {template}")
+        word_range = fmt.get("word_range")
+        target = fmt.get("target_words")
+        if word_range:
+            lines.append(
+                f"- Length is judged in WORDS, not pages: {word_range[0]}-"
+                f"{word_range[1]} words"
+                + (f" (target {target})" if target else "")
+            )
+        if template and "double-spaced" in str(template).lower():
+            lines.append(
+                "- This is a DOUBLE-SPACED manuscript. A page count roughly "
+                "5-6x the single-spaced equivalent is CORRECT and is not "
+                "padding. Judge length by word count only; do not treat the "
+                "page count as evidence of bloat."
+            )
+        lines.append(
+            f"- Do NOT apply page or word limits from any other venue. If you "
+            f"cannot verify a {venue} limit from the rules above, do not "
+            "assert one."
+        )
+        return "\n".join(lines) + "\n"
+
+    def _build_inference_goal_rigor_block(self) -> str:
+        """Make survey-inference rigor items conditional on inference goal.
+
+        B1. Two complaints recurred across nearly every review: survey
+        weights / complex sampling design not handled, and single
+        imputation without uncertainty propagation. Both are norms of
+        SURVEY INFERENCE — estimating population quantities.
+
+        The papers under review were predictive modelling: held-out AUC,
+        calibration and subgroup performance, with claims scoped to
+        generalisation ("the reported metrics reflect generalization to
+        students in schools not seen during training"). References to the
+        data as "nationally representative" describe HSLS:09, which is
+        true regardless of weighting, and are not weighted population
+        estimates.
+
+        This is a scope correction, not leniency. The strict checklist is
+        UNCHANGED for population-description and causal papers, and the
+        predictive checklist substitutes requirements that are, if
+        anything, harder to satisfy.
+        """
+        return (
+            "RIGOR IS JUDGED AGAINST THE PAPER'S INFERENCE GOAL.\n"
+            "Before scoring Methodological Rigor, classify the paper's goal:\n"
+            "  (a) POPULATION DESCRIPTION / PREVALENCE — estimates a "
+            "population quantity (means, rates, totals) meant to describe a "
+            "population.\n"
+            "  (b) CAUSAL EFFECT ESTIMATION — estimates the effect of a "
+            "treatment, exposure or policy.\n"
+            "  (c) PREDICTIVE MODELLING / BENCHMARKING — builds or compares "
+            "models and reports held-out predictive performance.\n"
+            "  (d) METHOD / INSTRUMENT / RESOURCE DEVELOPMENT — builds a "
+            "coding scheme, measure, annotation pipeline, tool, or dataset, "
+            "including qualitative and mixed-methods work. The contribution "
+            "is the artefact and the procedure, not an estimated quantity.\n"
+            "State which one you chose in your Methodological Rigor "
+            "justification. If the paper genuinely fits none of the four, "
+            "say so explicitly, judge it under the CLOSEST one, and name "
+            "which. Do NOT invent a standard of your own: an improvised "
+            "rubric cannot be audited and will not reproduce on a second "
+            "reading of the same paper.\n"
+            "\n"
+            "For (a) and (b), REQUIRE and penalise the absence of:\n"
+            "  - survey weights and complex sampling design (strata, PSUs)\n"
+            "  - multiple imputation with pooled between-imputation "
+            "uncertainty\n"
+            "  - design-based or otherwise design-appropriate variance "
+            "estimation\n"
+            "\n"
+            "For (c), do NOT require survey weights or pooled-uncertainty "
+            "imputation. Unweighted held-out performance is the correct "
+            "quantity for a predictive claim, and a single imputation fitted "
+            "on training data only is a defensible choice there. Instead "
+            "REQUIRE, and penalise the absence of:\n"
+            "  - no train/test leakage, including leakage through "
+            "preprocessing fitted on all rows\n"
+            "  - a split design appropriate to the data's dependence "
+            "structure (e.g. grouped/clustered splits when observations are "
+            "nested)\n"
+            "  - honest uncertainty on the reported metric (bootstrap or "
+            "analytic CI), cluster-aware when the data are clustered\n"
+            "  - calibration, not discrimination alone\n"
+            "  - subgroup performance across protected attributes\n"
+            "\n"
+            "For (d), do NOT require survey weights, held-out predictive "
+            "metrics, or an effect estimate — the paper is not claiming any "
+            "of them. This is the most easily abused branch, so it carries "
+            "the most specific demands. REQUIRE, and penalise the absence "
+            "of:\n"
+            "  - a procedure specified in enough detail to be reproduced by "
+            "a reader, not merely described\n"
+            "  - validation against something external to the authors' own "
+            "judgement: human coders, expert review, ground truth, or a "
+            "held-out set. Where labels or codes are assigned, an agreement "
+            "statistic (kappa, alpha, percent agreement) with the number of "
+            "double-coded units\n"
+            "  - evidence beyond illustrative examples: hand-picked cases "
+            "demonstrate feasibility, not reliability\n"
+            "  - explicit scope and transferability limits — what the "
+            "artefact does NOT cover, and where it would fail\n"
+            "  - for a tool or system, evaluation beyond a demonstration "
+            "(task performance, user study, or benchmark)\n"
+            "\n"
+            "Three cautions. A predictive paper that ALSO makes a population "
+            "or causal claim is judged under (a)/(b) for that claim — "
+            "describing a dataset as nationally representative is not itself "
+            "a weighted estimate, but reporting a population rate is. A "
+            "(d) paper that reports a predictive metric as a CLAIM, rather "
+            "than as an illustration, is judged under (c) for that claim. "
+            "And this is a scope rule, not a discount: a paper failing the "
+            "list for its own category should score LOW on rigor. Each list "
+            "is a substitute for the others, never a reduction.\n"
+        )
+
+    def _venue_criteria(self, venue: str) -> dict:
+        """Load a venue's criteria YAML, or {} when unavailable."""
+        import yaml
+
+        stem = {
+            "AIED": "aied_2026", "EDM": "edm_2026", "L@S": "las_2026",
+            "LAK": "lak_2026", "AERA_OPEN": "aera_open_2026",
+            "JEDM": "jedm_2026", "JLA": "jla_2026", "JEBS": "jebs_2026",
+            "JEM": "jem_2026", "JREE": "jree_2026", "MBR": "mbr_2026",
+            "PSYCHOMETRIKA": "psychometrika_2026",
+        }.get(venue)
+        if not stem:
+            return {}
+        path = self.templates_dir.parents[2] / "venue_criteria" / f"{stem}.yaml"
+        try:
+            return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except Exception:  # noqa: BLE001
+            return {}
 
     def _get_scoring_anchors(self, venue: str) -> str:
         """Return venue-specific scoring anchor text for prompt calibration."""

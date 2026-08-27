@@ -384,6 +384,17 @@ class OpenAIClient:
         import openai
 
         self.api_key = api_key or os.environ.get(api_key_env, "")
+        if not self.api_key:
+            # Say which variable is empty. Handed an empty key, the
+            # provider answers with an authentication error, and that
+            # reads as a revoked key or an outage -- DeepSeek's phrasing
+            # is "Authentication Fails (governor)", which even looks like
+            # a rate limit. The real cause is usually an unfound .env.
+            raise ValueError(
+                f"{api_key_env} is not set, so every call would fail as an "
+                "authentication error. Put it in .env at the project root "
+                "(or beside the config passed to --config), or export it."
+            )
         self.model = model
         kwargs = {"api_key": self.api_key}
         if base_url:

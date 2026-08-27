@@ -64,6 +64,24 @@ scoring:
   weights: "equal"                # or path to trained weights file
   scale: 10                       # 1-10 scale
 
+  # B1. Judge the survey-inference rigor items (survey weights, complex
+  # sampling design, pooled-uncertainty imputation) only when the paper's
+  # inference goal actually calls for them: population description or
+  # causal estimation. Predictive-modelling papers are judged instead on
+  # leakage, split design, honest uncertainty, calibration and subgroup
+  # performance.
+  #
+  # This exists as a switch so the change can be A/B'd against the anchor
+  # corpus of REAL PUBLISHED PAPERS. The rule for changing it: a rubric
+  # edit that lifts EDM-ARS scores AND published anchors by a similar
+  # amount is calibration drift, not an improvement. Re-score
+  # calibration/anchors_edm.yaml before and after, and keep the change
+  # only if the published anchors barely move.
+  #
+  # Setting this false restores the pre-B1 behaviour, where every paper
+  # is held to survey-inference norms regardless of what it claims.
+  condition_rigor_on_inference_goal: true
+
 # Citation verification (3-layer anti-hallucination)
 verification:
   crossref_enabled: true           # Layer 2: CrossRef API lookup

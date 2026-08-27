@@ -30,7 +30,25 @@ journal_expectations:
 - Claims sized to evidence; overclaim is the primary rejection driver
 - Contribution must survive the 'so what' test for the journal's readership
 calibration:
-  calibrated: false
-  note: NO anchor corpus reviewed for this venue yet - scores are ADVISORY and must
-    not be compared to the EDM-conference calibrated threshold. See EDM-ARS backlog
-    C4.
+  calibrated: true
+  n_anchors: 10
+  p25: 5.15
+  median: 6.1
+  scores: [4.5, 4.7, 5.0, 5.6, 6.0, 6.2, 6.4, 6.5, 6.6, 7.3]
+  anchor_source: JEDM OA issues 45-47 (jedm.educationaldatamining.org), fetched 2026-07-10
+  weights_version: VENUE_WEIGHTS JEDM 2026-07-10 (Ethics 0.5, Rigor 1.3, Empirical 1.2, Novelty 1.1)
+  canonical_source: calibration/anchors_edm.yaml -> venues.JEDM
+  note: >-
+    P25 of published (accepted) JEDM papers under the journal AE persona and
+    journal weights. A score at or above 5.15 sits above the weakest quartile
+    of real published JEDM work; the median published paper scores 6.1. Single
+    review per anchor, so the conference test-retest MAD of 1.9 applies here
+    too - treat any single score as noisy.
+  stale_metadata_note: >-
+    This block previously read "calibrated: false - NO anchor corpus reviewed
+    for this venue yet", months after calibration/anchors_edm.yaml recorded a
+    complete 10-anchor JEDM set fetched 2026-07-10. Two files disagreed about
+    whether the venue was calibrated, and the pessimistic one was the file the
+    reviewer reads - so genuinely calibrated JEDM verdicts were being presented
+    as ADVISORY. The anchor corpus is the canonical source; this block mirrors
+    it, and the mirror is asserted by a test.

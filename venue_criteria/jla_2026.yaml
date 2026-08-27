@@ -30,7 +30,26 @@ journal_expectations:
 - Claims sized to evidence; overclaim is the primary rejection driver
 - Contribution must survive the 'so what' test for the journal's readership
 calibration:
-  calibrated: false
-  note: NO anchor corpus reviewed for this venue yet - scores are ADVISORY and must
-    not be compared to the EDM-conference calibrated threshold. See EDM-ARS backlog
-    C4.
+  calibrated: true
+  n_anchors: 9
+  p25: 5.4
+  median: 6.1
+  scores:
+  - 5.2
+  - 5.3
+  - 5.4
+  - 5.5
+  - 6.1
+  - 6.7
+  - 6.8
+  - 6.9
+  - 7.7
+  anchor_source: JLA OA recent issues (learning-analytics.info), fetched 2026-07-10; jla_9743
+    excluded (editorial, failed section sanity)
+  canonical_source: calibration/anchors_edm.yaml -> venues.JLA
+  note: P25 of published (accepted) papers at this venue. A score at or above p25 sits above
+    the weakest quartile of real published work here. Single review per anchor, so the measured
+    test-retest MAD of 1.9 applies - treat any single score as noisy.
+  stale_metadata_note: This block previously understated the venue's calibration status (false,
+    or absent) while calibration/anchors_edm.yaml already held a complete anchor set. The
+    reviewer reads THIS file, so genuinely calibrated verdicts were presented as advisory.

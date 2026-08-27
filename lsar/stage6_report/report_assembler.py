@@ -73,7 +73,7 @@ class ReportAssembler:
         markdown = self._render_markdown(metadata, venue, related_work, review, scores, review_date)
 
         # Override Section 10 with calibrated scores (belt-and-suspenders)
-        markdown = self._replace_section10(markdown, scores)
+        markdown = self._replace_section10(markdown, scores, venue.venue)
 
         # Build JSON representation (scores always come from Stage 5)
         json_output = self._build_json(metadata, venue, related_work, review, scores, review_date)
@@ -184,6 +184,9 @@ class ReportAssembler:
         lines.append("## 10. Overall Recommendation")
         lines.append(f"- **Score**: {scores.overall_score} / 10")
         lines.append(f"- **Recommendation**: {scores.recommendation}")
+        context = self.calibration_context(venue.venue, scores.overall_score)
+        if context:
+            lines.append(context.rstrip())
         lines.append("")
         lines.append("---")
         lines.append("")
@@ -191,7 +194,71 @@ class ReportAssembler:
 
         return "\n".join(lines)
 
-    def _replace_section10(self, markdown: str, scores: ReviewScores) -> str:
+    @staticmethod
+    def calibration_context(venue: str, overall_score: float) -> str:
+        """Put the score next to the venue's published-paper distribution.
+
+        B2/B3. A JEDM paper scoring 5.4 sits ABOVE the 25th percentile of
+        real published JEDM papers (p25 5.15, median 6.1), but a bare
+        "5.4 / 10" reads as a failing grade. The thresholds were already
+        computed and stored; nothing surfaced them next to the number.
+
+        B3 rides along because the same line is the honest place for it.
+        Three independent reviews of one unchanged paper returned 5.1,
+        5.6 and 5.4, and dimension scores moved by a full point on
+        identical input (Relevance 9/8/8, Rigor 3/4/4). The recorded
+        test-retest MAD is 1.9. A score printed to one decimal place
+        without that context claims a precision the instrument does not
+        have.
+        """
+        import yaml
+
+        stem = {
+            "AIED": "aied_2026", "EDM": "edm_2026", "L@S": "las_2026",
+            "LAK": "lak_2026", "AERA_OPEN": "aera_open_2026",
+            "JEDM": "jedm_2026", "JLA": "jla_2026", "JEBS": "jebs_2026",
+            "JEM": "jem_2026", "JREE": "jree_2026", "MBR": "mbr_2026",
+            "PSYCHOMETRIKA": "psychometrika_2026",
+        }.get(venue)
+        if not stem:
+            return ""
+        path = Path(__file__).resolve().parents[2] / "venue_criteria" / f"{stem}.yaml"
+        try:
+            criteria = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except Exception:  # noqa: BLE001
+            return ""
+
+        cal = criteria.get("calibration") or {}
+        if not cal.get("calibrated") or cal.get("p25") is None:
+            return (
+                f"- **Calibration**: no anchor corpus for {venue}; this score "
+                "is ADVISORY and cannot be compared to a calibrated threshold.\n"
+                "- **Measurement noise**: repeat reviews of an unchanged paper "
+                "have differed by up to 1.9 points overall, and dimension "
+                "scores by a full point. Treat a single score as approximate.\n"
+            )
+
+        p25, median = cal["p25"], cal.get("median")
+        n = cal.get("n_anchors")
+        if overall_score >= p25:
+            standing = (
+                f"at or above the 25th percentile of published {venue} papers"
+            )
+        else:
+            standing = f"below the 25th percentile of published {venue} papers"
+        return (
+            f"- **Calibration ({venue}, n={n} published anchors)**: "
+            f"P25 {p25}, median {median}. This score is {standing}.\n"
+            "- **Measurement noise**: repeat reviews of an unchanged paper "
+            "have differed by up to 1.9 points overall (measured test-retest "
+            "MAD), and individual dimension scores by a full point on "
+            "identical input. Do not read this score as precise to one "
+            "decimal place.\n"
+        )
+
+    def _replace_section10(
+        self, markdown: str, scores: ReviewScores, venue: str = ""
+    ) -> str:
         """Replace Section 10 with calibrated scores from Stage 5.
 
         Works whether the LLM obeyed the placeholder instruction or ignored
@@ -220,6 +287,7 @@ class ReportAssembler:
             f"- **Recommendation**: {scores.recommendation}\n"
             f"- **Confidence**: {scores.confidence_interval[0]:.1f} - "
             f"{scores.confidence_interval[1]:.1f}\n"
+            + self.calibration_context(venue, scores.overall_score)
         )
 
         new_md = re.sub(

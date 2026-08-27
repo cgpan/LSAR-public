@@ -36,6 +36,10 @@ journal_expectations:
   not penalties - Option C dual-target decision, 2026-08)
 calibration:
   calibrated: true
+  n_anchors: 11
+  p25: 6.6
+  median: 7.0
+  canonical_source: calibration/anchors_edm.yaml -> venues.AERA_OPEN
   note: Anchored on 11 ERIC-sourced 2025 papers (Papers/anchors_aera_open/).
     Authoritative values live in calibration/anchors_edm.yaml venues.AERA_OPEN -
     this flag is a human-readable mirror, not the source of truth (prompt_builder
