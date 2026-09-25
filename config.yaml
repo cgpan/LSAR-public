@@ -100,10 +100,12 @@ output:
   directory: "./outputs"
   formats: ["markdown", "json"]   # optionally add "pdf"
 
-# Logging
+# Logging. The weakest setting: LSAR_LOG_LEVEL, LSAR_QUIET=1 (warnings
+# only) and a level set by a host program that imports LSAR all win
+# over this block. See lsar/utils/logger.py.
 logging:
   level: "INFO"                   # DEBUG, INFO, WARNING, ERROR
-  file: null                      # optional log file path
+  file: null                      # optional log file; relative to this file
 
 # Venues
 venues:

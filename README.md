@@ -247,6 +247,21 @@ mining papers end to end. LSAR reviews them, which closes a generate-then-review
 loop: EDM-ARS can gate its own output on an LSAR score before a human ever reads
 it. The two are independent — neither requires the other.
 
+To use LSAR as EDM-ARS's review gate, EDM-ARS imports it in-process from a
+clone, so LSAR's dependencies must be installed into EDM-ARS's environment:
+
+```bash
+git clone https://github.com/cgpan/LSAR-public
+pip install -r LSAR-public/requirements.txt     # inside EDM-ARS's venv
+export LSAR_HOME="$PWD/LSAR-public"            # PowerShell: $env:LSAR_HOME = "$PWD\LSAR-public"
+```
+
+The `DEEPSEEK_API_KEY` that EDM-ARS loads is shared, so LSAR needs no `.env`
+of its own. Set `LSAR_QUIET=1` to keep LSAR's progress lines out of the
+EDM-ARS console. If LSAR cannot produce a score for a review, the pipeline
+raises `ScoringFailedError` rather than returning a report, and the gate
+receives no result for that review.
+
 ## Disclaimer
 
 LSAR gives authors rapid, structured feedback. It is **not** a substitute for
