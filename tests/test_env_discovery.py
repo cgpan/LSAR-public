@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from lsar.utils.credentials import PROVIDER_KEY_ENV
 from lsar.utils.file_io import _load_credentials
 from lsar.utils.llm_client import OpenAIClient
 
@@ -31,7 +32,11 @@ KEY = "DEEPSEEK_API_KEY"
 
 @pytest.fixture(autouse=True)
 def _clean_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(KEY, raising=False)
+    # Every provider's key, not just DeepSeek's: with no provider named,
+    # any key in the environment silences the no-.env warning, so a
+    # developer's own ANTHROPIC_API_KEY would otherwise change results.
+    for name in PROVIDER_KEY_ENV.values():
+        monkeypatch.delenv(name, raising=False)
 
 
 def _write_env(directory: Path, value: str) -> None:
@@ -75,14 +80,13 @@ def test_a_env_beside_the_config_wins_over_the_root(tmp_path: Path) -> None:
     assert os.environ[KEY] == "config-specific"
 
 
-def test_finding_nothing_is_warned_about(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Silence here is what turned a missing file into an auth mystery.
+def _no_env_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: str | None = None
+) -> list:
+    """Records _load_credentials logs when there is no .env anywhere.
 
     Attach a handler to LSAR's own logger. caplog sees nothing because
-    the logger does not propagate to root, and capsys sees nothing
-    because its stream handler captured sys.stdout at import time.
+    LSAR's loggers do not propagate to root.
     """
     import logging
 
@@ -99,11 +103,50 @@ def test_finding_nothing_is_warned_about(
     logger.addHandler(handler)
     try:
         monkeypatch.setattr(file_io, "get_project_root", lambda: tmp_path / "nowhere")
-        file_io._load_credentials(tmp_path / "sub" / "cfg.yaml")
+        file_io._load_credentials(tmp_path / "sub" / "cfg.yaml", provider=provider)
     finally:
         logger.removeHandler(handler)
+    return records
 
-    assert any("No .env found" in r.getMessage() for r in records)
+
+def _warnings(records: list) -> list[str]:
+    import logging
+
+    return [r.getMessage() for r in records if r.levelno >= logging.WARNING]
+
+
+def test_finding_nothing_is_warned_about(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Silence here is what turned a missing file into an auth mystery."""
+    warnings = _warnings(_no_env_records(tmp_path, monkeypatch))
+    assert any("No .env found" in w for w in warnings)
+
+
+def test_no_env_but_the_key_in_the_environment_is_not_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """EDM-ARS loads its own .env and imports LSAR in-process. Warning that
+    every call will fail, in the middle of a review that then succeeds,
+    sends people chasing nothing."""
+    monkeypatch.setenv(KEY, "sk-fake-for-unit-testing-0123456789")
+    assert _warnings(_no_env_records(tmp_path, monkeypatch, provider="deepseek")) == []
+
+
+def test_another_providers_key_does_not_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-fake-for-unit-testing-0123456789")
+    warnings = _warnings(_no_env_records(tmp_path, monkeypatch, provider="deepseek"))
+    assert any(KEY in w for w in warnings)
+
+
+def test_a_placeholder_key_still_warns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(KEY, "your-key-here")
+    warnings = _warnings(_no_env_records(tmp_path, monkeypatch, provider="deepseek"))
+    assert any("No .env found" in w for w in warnings)
 
 
 # --- the client must refuse an empty key --------------------------------
@@ -127,6 +170,15 @@ def test_the_error_names_the_variable_and_the_fix() -> None:
     assert "authentication error" in message
 
 
+def test_the_env_example_placeholder_counts_as_no_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An .env copied from the old .env.example holds "your-key-here"."""
+    monkeypatch.setenv(KEY, "your-key-here")
+    with pytest.raises(ValueError, match=KEY):
+        OpenAIClient(api_key_env=KEY)
+
+
 def test_a_supplied_key_still_builds_a_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -142,3 +194,44 @@ def test_a_supplied_key_still_builds_a_client(
 def test_an_explicit_key_beats_an_absent_env_var() -> None:
     client = OpenAIClient(api_key="sk-fake-explicit-0123456789", api_key_env=KEY)
     assert client.api_key == "sk-fake-explicit-0123456789"
+
+
+# --- optional search keys ------------------------------------------------
+
+
+def test_a_placeholder_search_key_is_not_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The old .env.example put "your-key-here" in every optional key, and
+    the S2 searcher sent it as x-api-key on every query."""
+    from lsar.utils.search_client import SemanticScholarSearcher, WebSearcher
+
+    monkeypatch.setenv("SEMANTIC_SCHOLAR_API_KEY", "your-key-here")
+    monkeypatch.setenv("TAVILY_API_KEY", "your-key-here")
+    assert "x-api-key" not in SemanticScholarSearcher().headers
+    tavily = WebSearcher(provider="tavily")
+    assert tavily.api_key == ""
+    assert tavily.search("anything") == []  # skipped, no request made
+
+
+def test_a_real_search_key_is_still_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    from lsar.utils.search_client import SemanticScholarSearcher
+
+    monkeypatch.setenv("SEMANTIC_SCHOLAR_API_KEY", "s2-fake-for-unit-testing-0123")
+    assert SemanticScholarSearcher().headers["x-api-key"] == "s2-fake-for-unit-testing-0123"
+
+
+@pytest.mark.parametrize(
+    "value", ["your-key-here", "your_api_key", "<your key>", " YOUR-KEY-HERE "]
+)
+def test_placeholder_shapes(value: str) -> None:
+    from lsar.utils.credentials import is_placeholder
+
+    assert is_placeholder(value)
+
+
+@pytest.mark.parametrize(
+    "value", ["sk-fake-for-unit-testing-0123", "tvly-fake", "yourself-not-a-prefix"]
+)
+def test_real_looking_keys_are_not_placeholders(value: str) -> None:
+    from lsar.utils.credentials import is_placeholder
+
+    assert not is_placeholder(value)

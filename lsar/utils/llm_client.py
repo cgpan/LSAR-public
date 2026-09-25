@@ -7,10 +7,10 @@ JSON output across different LLM providers.
 from __future__ import annotations
 
 import json
-import os
 import re
 from typing import Optional, Protocol, runtime_checkable
 
+from lsar.utils.credentials import read_key
 from lsar.utils.logger import get_logger
 from lsar.utils.retry import TruncatedResponseError, retry_api_call
 
@@ -201,7 +201,7 @@ class AnthropicClient:
         """
         import anthropic
 
-        self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
+        self.api_key = api_key or read_key("ANTHROPIC_API_KEY")
         self.model = model
         self.client = anthropic.Anthropic(api_key=self.api_key)
         logger.info("Initialized AnthropicClient with model=%s", self.model)
@@ -287,7 +287,7 @@ class MiniMaxClient:
         """
         import anthropic
 
-        self.api_key = api_key or os.environ.get("MINIMAX_API_KEY", "")
+        self.api_key = api_key or read_key("MINIMAX_API_KEY")
         self.model = model
         self.client = anthropic.Anthropic(
             api_key=self.api_key,
@@ -383,7 +383,7 @@ class OpenAIClient:
         """
         import openai
 
-        self.api_key = api_key or os.environ.get(api_key_env, "")
+        self.api_key = api_key or read_key(api_key_env)
         if not self.api_key:
             # Say which variable is empty. Handed an empty key, the
             # provider answers with an authentication error, and that
@@ -391,7 +391,8 @@ class OpenAIClient:
             # is "Authentication Fails (governor)", which even looks like
             # a rate limit. The real cause is usually an unfound .env.
             raise ValueError(
-                f"{api_key_env} is not set, so every call would fail as an "
+                f"{api_key_env} is not set (or still holds the .env.example "
+                "placeholder), so every call would fail as an "
                 "authentication error. Put it in .env at the project root "
                 "(or beside the config passed to --config), or export it."
             )

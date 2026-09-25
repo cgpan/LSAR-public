@@ -14,6 +14,7 @@ from typing import Optional
 import yaml
 from dotenv import load_dotenv
 
+from lsar.utils.credentials import PROVIDER_KEY_ENV, read_key
 from lsar.utils.logger import apply_config_logging, get_logger
 
 logger = get_logger("lsar.file_io")
@@ -97,12 +98,13 @@ def load_config(config_path: Optional[Path] = None) -> dict:
     # host's LSAR_QUIET or an explicit -v.
     apply_config_logging((config or {}).get("logging"), Path(config_path).parent)
 
-    _load_credentials(config_path)
+    provider = ((config or {}).get("llm") or {}).get("provider")
+    _load_credentials(config_path, provider=provider)
 
     return config
 
 
-def _load_credentials(config_path: Path) -> None:
+def _load_credentials(config_path: Path, provider: Optional[str] = None) -> None:
     """Load .env, looking beside the config AND at the project root.
 
     This used to look only beside the config file. Pass --config for a
@@ -115,6 +117,13 @@ def _load_credentials(config_path: Path) -> None:
 
     A .env beside the config still wins, so a genuinely per-config
     environment is still possible; the project root is the fallback.
+
+    Finding no .env is only worth a warning when the key is not already
+    in the environment. A host that imports LSAR (EDM-ARS loads its own
+    .env first) has the key, and "every provider call will fail" in the
+    middle of a review that then succeeds sends people chasing nothing.
+    ``provider`` names the key to check; without it, any provider's key
+    counts.
     """
     candidates = [config_path.parent / ".env"]
     try:
@@ -130,11 +139,24 @@ def _load_credentials(config_path: Path) -> None:
             logger.debug("Loaded .env from %s", env_path)
             return
 
+    looked_in = " and ".join(str(c.parent) for c in candidates)
+    if provider in PROVIDER_KEY_ENV:
+        key_envs = [PROVIDER_KEY_ENV[provider]]
+    else:
+        key_envs = list(PROVIDER_KEY_ENV.values())
+    present = [k for k in key_envs if read_key(k)]
+    if present:
+        logger.debug(
+            "No .env found (looked in %s); using %s from the environment.",
+            looked_in, present[0],
+        )
+        return
+
     logger.warning(
-        "No .env found (looked in %s). API keys must already be in the "
-        "environment, or every provider call will fail as an "
-        "authentication error.",
-        " and ".join(str(c.parent) for c in candidates),
+        "No .env found (looked in %s) and %s is not set in the environment, "
+        "so every provider call will fail as an authentication error.",
+        looked_in,
+        " or ".join(key_envs),
     )
 
 

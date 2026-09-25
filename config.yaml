@@ -47,7 +47,7 @@ search:
     max_results_per_query: 15
   web_search:
     enabled: true
-    provider: "tavily"            # or "serpapi"
+    provider: "tavily"            # "serpapi" is not implemented (skips web search)
     max_results_per_query: 10
   max_candidate_papers: 50
   top_k_relevant: 15

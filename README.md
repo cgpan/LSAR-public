@@ -115,18 +115,25 @@ export LSAR_HOME=/path/to/LSAR-public          # bash / zsh
 $env:LSAR_HOME = "C:\path\to\LSAR-public"     # PowerShell; setx LSAR_HOME ... keeps it
 ```
 
-At least one LLM provider is required:
+With the shipped `config.yaml`, `DEEPSEEK_API_KEY` is required: every stage
+runs on DeepSeek, and review and scoring are pinned to `deepseek-v4-pro`
+because the calibration was measured with it. Leave the keys you do not have
+empty in `.env`; a service rejects a placeholder like any other bad key, and
+LSAR treats a leftover `your-key-here` as unset. When the key is already in
+the environment (for example, EDM-ARS loads its own `.env` and runs LSAR
+in-process), LSAR needs no `.env` of its own.
 
 | Variable | Used for |
 |---|---|
-| `DEEPSEEK_API_KEY` | DeepSeek models (default provider in `config.yaml`) |
-| `ANTHROPIC_API_KEY` | Claude models |
-| `OPENAI_API_KEY` | GPT models |
-| `MINIMAX_API_KEY` | MiniMax models |
+| `DEEPSEEK_API_KEY` | **required** with the shipped config (provider `deepseek`) |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | only if you change `llm.provider`, which also means changing every `llm.stage_models` entry and re-anchoring the calibration |
+| `MINIMAX_API_KEY` | the MiniMax client; MiniMax was retired as LSAR's provider on 2026-07-03 |
 | `TAVILY_API_KEY` | web search for related work (optional) |
-| `SERPAPI_API_KEY` | alternative web search (optional) |
 | `SEMANTIC_SCHOLAR_API_KEY` | higher S2 rate limits (optional) |
-| `LSAR_CONTACT` | contact string sent when fetching from academic indexes (optional) |
+| `LSAR_CONTACT` | contact string the AERA Open calibration fetcher sends to ERIC (optional) |
+
+SerpAPI is not implemented: `search.web_search.provider: "serpapi"` skips web
+search.
 
 Edit `config.yaml` for provider, per-stage models, search settings, scoring
 weights and output formats.

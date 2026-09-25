@@ -6,7 +6,6 @@ with deduplication across sources.
 
 from __future__ import annotations
 
-import os
 import time
 from difflib import SequenceMatcher
 from typing import Optional
@@ -14,6 +13,7 @@ from typing import Optional
 import httpx
 
 from lsar.models import CandidatePaper
+from lsar.utils.credentials import read_key
 from lsar.utils.logger import get_logger
 from lsar.utils.retry import retry_api_call
 
@@ -26,7 +26,9 @@ class SemanticScholarSearcher:
     BASE_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 
     def __init__(self, api_key: Optional[str] = None):
-        self.api_key = api_key or os.environ.get("SEMANTIC_SCHOLAR_API_KEY", "")
+        # read_key: an .env copied from the old .env.example holds
+        # "your-key-here", which S2 rejects on every query.
+        self.api_key = api_key or read_key("SEMANTIC_SCHOLAR_API_KEY")
         self.headers = {}
         if self.api_key:
             self.headers["x-api-key"] = self.api_key
@@ -140,9 +142,9 @@ class WebSearcher:
     def __init__(self, provider: str = "tavily", api_key: Optional[str] = None):
         self.provider = provider
         if provider == "tavily":
-            self.api_key = api_key or os.environ.get("TAVILY_API_KEY", "")
+            self.api_key = api_key or read_key("TAVILY_API_KEY")
         else:
-            self.api_key = api_key or os.environ.get("SERPAPI_API_KEY", "")
+            self.api_key = api_key or read_key("SERPAPI_API_KEY")
 
     @retry_api_call()
     def search(self, query: str, max_results: int = 10) -> list[CandidatePaper]:
