@@ -479,6 +479,27 @@ class OpenAIClient:
 CALIBRATION_PINNED_MODEL = "deepseek-v4-pro"
 CALIBRATION_PINNED_STAGES = ("review", "scoring")
 
+#: Model ids the provider has stopped serving, mapped to the id that
+#: replaced them. The shipped config routed stages 1-3 to
+#: `deepseek-v4-flash` for weeks after the API stopped serving it, and
+#: every failure was swallowed by a stage fallback. A config copied
+#: from that era -- a calibration variant, a per-experiment override --
+#: still names it, so name the problem when the client is built.
+RETIRED_MODEL_IDS: dict[str, str] = {"deepseek-v4-flash": "deepseek-flash"}
+
+
+def check_retired_model(stage: Optional[str], model: str) -> None:
+    """Warn when a stage is routed to a model the provider no longer serves."""
+    replacement = RETIRED_MODEL_IDS.get(model)
+    if replacement:
+        logger.warning(
+            "Stage %r is routed to model %r, which the provider no longer "
+            "serves; every call will fail. Use %r in llm.stage_models.",
+            stage or "default",
+            model,
+            replacement,
+        )
+
 
 def check_calibration_pin(stage: Optional[str], model: str) -> None:
     """Warn when a calibration-pinned stage is routed off the pinned model."""
@@ -525,7 +546,7 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
             per-stage model overrides for cost tiering.
         stage: Optional pipeline stage name. When given, the model is
             resolved via :func:`resolve_stage_model` so reasoning-light
-            stages can run on a cheaper model (e.g. deepseek-v4-flash)
+            stages can run on a cheaper model (e.g. deepseek-flash)
             while the review/scoring stages keep the calibration-pinned
             model.
 
@@ -539,6 +560,7 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
     provider = llm_config.get("provider", "anthropic")
     model = resolve_stage_model(config, stage)
     check_calibration_pin(stage, model)
+    check_retired_model(stage, model)
 
     if provider == "anthropic":
         model = model or "claude-sonnet-4-20250514"
