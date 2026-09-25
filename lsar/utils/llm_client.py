@@ -12,7 +12,11 @@ from typing import Optional, Protocol, runtime_checkable
 
 from lsar.utils.credentials import read_key
 from lsar.utils.logger import get_logger
-from lsar.utils.retry import TruncatedResponseError, retry_api_call
+from lsar.utils.retry import (
+    TruncatedResponseError,
+    explain_provider_error,
+    retry_api_call,
+)
 
 logger = get_logger("lsar.llm_client")
 
@@ -70,6 +74,19 @@ def _meter(response, model: str, provider: str, stage: str = "") -> None:
         })
     except Exception:  # noqa: BLE001 - metering is never fatal
         pass
+
+
+def _raise_if_final(exc: Exception, provider: str, model: str, key_env: str) -> None:
+    """Re-raise a provider refusal that no retry can fix, explained.
+
+    Called from inside the @retry_api_call-decorated generate(), so the
+    ProviderRequestError it raises is not retried: a rejected key, an
+    empty account or a retired model id fails on the first answer
+    instead of after three backed-off attempts.
+    """
+    explained = explain_provider_error(exc, provider, model, key_env)
+    if explained is not None:
+        raise explained from exc
 
 
 def _guard_response(
@@ -233,7 +250,11 @@ class AnthropicClient:
             len(prompt),
         )
 
-        response = self.client.messages.create(**kwargs)
+        try:
+            response = self.client.messages.create(**kwargs)
+        except Exception as exc:
+            _raise_if_final(exc, "Anthropic", self.model, "ANTHROPIC_API_KEY")
+            raise
         text = response.content[0].text
         _guard_response(text, getattr(response, "stop_reason", None),
                         self.model, max_tokens, "Anthropic")
@@ -325,7 +346,11 @@ class MiniMaxClient:
             len(prompt),
         )
 
-        response = self.client.messages.create(**kwargs)
+        try:
+            response = self.client.messages.create(**kwargs)
+        except Exception as exc:
+            _raise_if_final(exc, "MiniMax", self.model, "MINIMAX_API_KEY")
+            raise
         # MiniMax may return thinking blocks; extract only text blocks
         text_parts = [block.text for block in response.content if block.type == "text"]
         text = "\n".join(text_parts)
@@ -397,6 +422,8 @@ class OpenAIClient:
                 "(or beside the config passed to --config), or export it."
             )
         self.model = model
+        self.api_key_env = api_key_env
+        self.provider_label = "DeepSeek" if "deepseek" in (base_url or "") else "OpenAI"
         kwargs = {"api_key": self.api_key}
         if base_url:
             kwargs["base_url"] = base_url
@@ -428,12 +455,16 @@ class OpenAIClient:
             len(prompt),
         )
 
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            max_tokens=max_tokens,
-            temperature=temperature,
-        )
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+        except Exception as exc:
+            _raise_if_final(exc, self.provider_label, self.model, self.api_key_env)
+            raise
         choice = response.choices[0]
         # J1: `content or ""` used to swallow BOTH an empty response and
         # a truncated one, with finish_reason never inspected.
