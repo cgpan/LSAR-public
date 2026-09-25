@@ -148,3 +148,100 @@ def test_a_wheel_builds_and_carries_the_templates(tmp_path: Path) -> None:
     assert "lsar/stage4_review_generation/templates/edm_template.md" in names
     assert "lsar/stage6_report/templates/report_template.md.j2" in names
     assert not any(n.startswith(("calibration/", "venue_criteria/", "outputs/")) for n in names)
+
+
+# --- the two dependency lists ------------------------------------------
+#
+# requirements.txt capped pymupdf4llm below 1.0 while pyproject.toml left
+# it open, so the two install paths resolved different PDF converters --
+# and the environment that produced every calibration anchor ran neither
+# of them: it had pymupdf4llm 1.27.2.2, installed 2026-03-20, hours before
+# the cap was added and months before the first anchor was reviewed.
+
+#: The converter the calibration anchors (EDM 2026-07, JEDM/JLA 2026-07-10,
+#: AERA Open 2026-08-07) were reviewed with.
+CALIBRATION_CONVERTER_VERSION = "1.27.2.2"
+
+#: Import name -> distribution name, where they differ.
+_DIST_FOR_IMPORT = {
+    "yaml": "pyyaml",
+    "dotenv": "python-dotenv",
+    "fitz": "pymupdf",
+    "fpdf": "fpdf2",
+}
+
+
+def _norm(name: str) -> str:
+    return name.lower().replace("_", "-")
+
+
+def _requirement_lines(path: Path) -> list[str]:
+    lines = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line and not line.startswith("-r"):
+            lines.append(line)
+    return lines
+
+
+def _requirement(spec: str):
+    requirements = pytest.importorskip("packaging.requirements")
+    return requirements.Requirement(spec)
+
+
+def test_requirements_txt_and_pyproject_declare_the_same_runtime_set() -> None:
+    txt = {str(_requirement(s)) for s in _requirement_lines(REPO_ROOT / "requirements.txt")}
+    toml = {str(_requirement(s)) for s in _pyproject()["project"]["dependencies"]}
+    assert txt == toml, f"only in requirements.txt: {txt - toml}; only in pyproject: {toml - txt}"
+
+
+def test_dev_requirements_match_the_dev_extra() -> None:
+    txt = {str(_requirement(s)) for s in _requirement_lines(REPO_ROOT / "requirements-dev.txt")}
+    extra = {str(_requirement(s)) for s in _pyproject()["project"]["optional-dependencies"]["dev"]}
+    assert txt == extra
+
+
+def test_the_converter_pin_admits_the_calibration_converter() -> None:
+    specs = [
+        s for s in [*_requirement_lines(REPO_ROOT / "requirements.txt"),
+                    *_pyproject()["project"]["dependencies"]]
+        if _norm(_requirement(s).name) == "pymupdf4llm"
+    ]
+    assert len(specs) == 2, specs
+    for spec in specs:
+        assert _requirement(spec).specifier.contains(CALIBRATION_CONVERTER_VERSION), spec
+
+
+def _third_party_imports() -> set[str]:
+    import ast
+
+    stdlib = set(sys.stdlib_module_names)
+    found: set[str] = set()
+    for folder in ("lsar", "scripts"):
+        for path in (REPO_ROOT / folder).rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    names = [node.module]
+                else:
+                    continue
+                for name in names:
+                    top = name.split(".")[0]
+                    if top not in stdlib and top != "lsar":
+                        found.add(_norm(_DIST_FOR_IMPORT.get(top, top)))
+    return found
+
+
+def test_every_imported_package_is_declared_and_every_declared_one_is_used() -> None:
+    """semanticscholar was declared and never imported; the S2 searcher
+    talks to the API over httpx. The reverse gap -- an import nobody
+    declared -- is how a host environment ends up without tenacity."""
+    declared = {
+        _norm(_requirement(s).name)
+        for s in _requirement_lines(REPO_ROOT / "requirements.txt")
+    }
+    imported = _third_party_imports()
+    assert imported - declared == set(), f"imported but not declared: {imported - declared}"
+    assert declared - imported == set(), f"declared but never imported: {declared - imported}"

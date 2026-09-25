@@ -96,6 +96,10 @@ cp .env.example .env          # then put your keys in .env, NOT in .env.example
 
 `.env.example` is tracked by git; `.env` is not. Keep real keys in `.env`.
 
+`pymupdf4llm` is pinned to 1.27.2.2, the PDF converter every calibration
+anchor was reviewed with. The extracted text is what a review is built from,
+so another converter version can shift scores relative to the calibrated gates.
+
 LSAR runs from a clone: `config.yaml`, `venue_criteria/` and `calibration/`
 live in the checkout, not in the Python package. For the `lsar` command as
 well, install the clone in editable mode with `pip install -e .`. A regular
@@ -201,7 +205,8 @@ Write-up: [`docs/i4_aera_open_reanchor.md`](docs/i4_aera_open_reanchor.md).
 ## Development
 
 ```bash
-pytest tests/ -q                        # 173 tests
+pip install -r requirements-dev.txt     # runtime deps + pytest, ruff
+pytest tests/ -q
 ruff check lsar/ tests/
 python scripts/audit_public_paths.py    # pre-publication hygiene gate
 ```

@@ -23,9 +23,10 @@ dependencies = [
     "Jinja2>=3.1.4",
     "tenacity>=8.2.0",
     "PyMuPDF>=1.24.0",
-    "pymupdf4llm>=0.0.10",
+    # The converter the calibration anchors were reviewed with; see the
+    # note in requirements.txt before changing it.
+    "pymupdf4llm==1.27.2.2",
     "arxiv>=2.1.0",
-    "semanticscholar>=0.8.0",
     "fpdf2>=2.8.0",
 ]
 
