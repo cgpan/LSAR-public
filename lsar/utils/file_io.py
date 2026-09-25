@@ -14,7 +14,7 @@ from typing import Optional
 import yaml
 from dotenv import load_dotenv
 
-from lsar.utils.logger import get_logger
+from lsar.utils.logger import apply_config_logging, get_logger
 
 logger = get_logger("lsar.file_io")
 
@@ -91,6 +91,11 @@ def load_config(config_path: Optional[Path] = None) -> dict:
         config_path = root / "config.yaml"
 
     config = read_yaml(config_path)
+
+    # The `logging` block was never read. Its level is the weakest
+    # setting (see lsar.utils.logger), so applying it cannot undo a
+    # host's LSAR_QUIET or an explicit -v.
+    apply_config_logging((config or {}).get("logging"), Path(config_path).parent)
 
     _load_credentials(config_path)
 

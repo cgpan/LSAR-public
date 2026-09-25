@@ -150,6 +150,15 @@ python scripts/batch_review.py manifest.csv
 Options for `run_review.py`: `--venue`, `--config`, `--output-dir`, `--force`
 (ignore cached stage outputs), `-v/--verbose`.
 
+**Logging.** Progress goes to stdout at INFO. `LSAR_QUIET=1` keeps only
+warnings and errors; `LSAR_LOG_LEVEL` (DEBUG, INFO, WARNING, ERROR) sets the
+level outright and wins over everything else. Without either, `logging.level`
+and `logging.file` in `config.yaml` apply. A program that imports LSAR can
+quiet or redirect all of it at once, since every LSAR logger hangs off one
+`lsar` logger: `logging.getLogger("lsar").setLevel(logging.WARNING)`, or
+`lsar.utils.logger.configure_logging(level="WARNING", console=False,
+log_file=path)`.
+
 ## Output
 
 Written to `outputs/{paper_id}/`:

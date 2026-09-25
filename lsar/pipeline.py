@@ -89,7 +89,7 @@ class LSARPipeline:
             output_dir.mkdir(parents=True, exist_ok=True)
 
         logger.info("=" * 60)
-        logger.info("LSAR Review Pipeline — %s", pdf_path.name)
+        logger.info("LSAR Review Pipeline - %s", pdf_path.name)
         logger.info("Paper ID: %s", paper_id)
         logger.info("Output: %s", output_dir)
         logger.info("=" * 60)

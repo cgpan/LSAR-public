@@ -655,7 +655,7 @@ class PromptBuilder:
         if name is None:
             logger.warning(
                 "No review template for venue %s; falling back to "
-                "edm_template.md — this review frames venue fit against "
+                "edm_template.md -- this review frames venue fit against "
                 "the EDM conference CFP.",
                 venue,
             )

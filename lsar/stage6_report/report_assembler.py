@@ -279,7 +279,7 @@ class ReportAssembler:
         llm_raw_score = llm_score_match.group(1) if llm_score_match else "N/A (placeholder obeyed)"
 
         logger.info(
-            "Score comparison — Calibrator: %.1f (%s), LLM raw: %s",
+            "Score comparison - Calibrator: %.1f (%s), LLM raw: %s",
             scores.overall_score,
             scores.recommendation,
             llm_raw_score,
