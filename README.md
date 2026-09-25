@@ -288,10 +288,16 @@ export LSAR_HOME="$PWD/LSAR-public"            # PowerShell: $env:LSAR_HOME = "$
 ```
 
 The `DEEPSEEK_API_KEY` that EDM-ARS loads is shared, so LSAR needs no `.env`
-of its own. Set `LSAR_QUIET=1` to keep LSAR's progress lines out of the
-EDM-ARS console. When a review comes back cut off or without weaknesses, or
-cannot be scored, the pipeline raises `ScoringFailedError` rather than
-returning a report, and the gate receives no result for that review.
+of its own. EDM-ARS (its `fix/released-issues` branch and later) writes LSAR's
+progress lines to `lsar_review/cycle_N/lsar.log` in the run's output folder
+and keeps only LSAR's warnings and errors on its console. `LSAR_QUIET=1` is
+for an older EDM-ARS that prints everything: it raises the level of LSAR's
+loggers, not of the console, so under a newer EDM-ARS it also empties that
+`lsar.log` of everything but warnings and errors.
+
+When a review comes back cut off or without weaknesses, or cannot be scored,
+the pipeline raises `ScoringFailedError` rather than returning a report, and
+the gate receives no result for that review.
 
 ## Disclaimer
 
