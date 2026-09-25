@@ -178,6 +178,7 @@ Written to `outputs/{paper_id}/`:
 | `related_works.json` | retrieved papers with relevance scores |
 | `review.md` / `review.json` | the structured review |
 | `scores.json` | per-dimension scores and overall recommendation |
+| `scoring_failed.json` | instead of `scores.json` when no score could be produced |
 | `LSAR_Review_Report.md` / `.json` | assembled report |
 
 `outputs/` is gitignored. Reviewed papers and their extracted text stay on your
@@ -212,6 +213,13 @@ Write-up: [`docs/j1_truncated_review_defect.md`](docs/j1_truncated_review_defect
 Now guarded three ways: the LLM client raises on a truncated or empty response,
 the reviewer rejects a review missing required sections, and the scorer refuses to
 score one.
+
+**Scoring failures became 5.0 reviews (fixed after 0.4.0).** When Stage 5
+failed, including when the scorer refused a half review, the pipeline filled in
+a 5 on every dimension and reported an ordinary-looking 5.0. Now nothing is
+scored: `LSARPipeline.run` raises `ScoringFailedError`, and `scoring_failed.json`
+sits where `scores.json` would be. A stored score whose dimensions all read
+"Default score (scoring failed)" is one of these and carries no information.
 
 **I4: the AERA Open threshold moved from 7.3 to 6.6** once anchors were reviewed
 under a venue-appropriate template instead of the conference one. Any AERA Open

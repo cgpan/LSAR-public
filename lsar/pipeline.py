@@ -309,10 +309,10 @@ class LSARPipeline:
             logger.info("Stage 5: Loading cached outputs")
             return ReviewScores.from_dict(read_json(scores_path))
 
-        try:
-            from lsar.stage5_scoring import run_stage5
+        from lsar.stage5_scoring import ScoringFailedError, run_stage5
 
-            return run_stage5(
+        try:
+            scores = run_stage5(
                 markdown_text,
                 metadata,
                 venue,
@@ -322,15 +322,68 @@ class LSARPipeline:
                 self._stage_client("scoring"),
             )
         except Exception as e:
-            logger.error("Stage 5 failed: %s. Using default scores.", e)
-            from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
+            # This used to substitute a 5 on every dimension, calibrate it
+            # and carry on -- including when the J1 guard refused to score
+            # half a review -- so a failure came out as an ordinary report
+            # scoring 5.0, which a gate then used as a real sample. There
+            # is no score to report, so none is reported.
+            reason = str(e) or type(e).__name__
+            code = getattr(e, "code", None)
+            logger.error(
+                "Stage 5 failed: %s. No score was produced; this review cannot "
+                "be used for a gate or a calibration.",
+                reason,
+            )
+            self._record_scoring_failure(output_dir, e, reason, code)
+            self._write_review_cost(output_dir)
+            raise ScoringFailedError(
+                f"Stage 5 scoring failed ({reason}). No score was produced, so "
+                "this review is unusable for a gate or a calibration; its text "
+                f"is in {output_dir / 'review.md'}.",
+                code=code,
+            ) from e
 
-            scorer = DimensionalScorer(self._stage_client("scoring"), self.config)
-            default_dims = scorer._default_scores()
-            from lsar.stage5_scoring.score_calibrator import ScoreCalibrator
+        # A failure marker from an earlier run of this directory no longer
+        # describes it.
+        try:
+            (output_dir / "scoring_failed.json").unlink(missing_ok=True)
+        except OSError:
+            pass
+        return scores
 
-            calibrator = ScoreCalibrator(self.config)
-            return calibrator.calibrate(default_dims, venue.venue)
+    @staticmethod
+    def _record_scoring_failure(
+        output_dir: Path, exc: Exception, reason: str, code: Optional[str]
+    ) -> None:
+        """Leave a record of the failure where scores.json would have been.
+
+        A scores.json from an earlier run of the same directory is
+        removed: it scores a different review, and a later cached run
+        would pair it with this one.
+        """
+        import json as _json
+        from datetime import datetime, timezone
+
+        stale = output_dir / "scores.json"
+        try:
+            if stale.exists():
+                stale.unlink()
+            (output_dir / "scoring_failed.json").write_text(
+                _json.dumps(
+                    {
+                        "failed": True,
+                        "stage": "scoring",
+                        "reason": reason,
+                        "error_type": type(exc).__name__,
+                        "code": code,
+                        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+        except OSError as write_error:  # the raise that follows matters more
+            logger.warning("Could not record the scoring failure: %s", write_error)
 
     def _run_stage6(
         self,

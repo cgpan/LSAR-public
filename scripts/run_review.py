@@ -104,6 +104,7 @@ def main() -> None:
 
     # Import after setting log level
     from lsar.pipeline import LSARPipeline
+    from lsar.stage5_scoring import ScoringFailedError
 
     venue = None if args.venue == "auto" else args.venue
 
@@ -142,6 +143,10 @@ def main() -> None:
         print(f"  Recommendation: {recommendation}")
         print("  Full report saved to the output directory.")
 
+    except ScoringFailedError as e:
+        # Not "unexpected": the review exists, it just has no score.
+        print(f"Review not scored: {e}", file=sys.stderr)
+        sys.exit(1)
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

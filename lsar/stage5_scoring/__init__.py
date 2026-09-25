@@ -14,13 +14,15 @@ from lsar.models import (
     ReviewScores,
     VenueClassification,
 )
-from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
+from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer, ScoringFailedError
 from lsar.stage5_scoring.score_calibrator import ScoreCalibrator
 from lsar.utils.file_io import write_json
 from lsar.utils.llm_client import LLMClient
 from lsar.utils.logger import get_logger
 
 logger = get_logger("lsar.stage5")
+
+__all__ = ["ScoringFailedError", "run_stage5"]
 
 
 def run_stage5(
