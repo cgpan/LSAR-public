@@ -159,8 +159,9 @@ Options for `run_review.py`: `--venue`, `--config`, `--output-dir`, `--force`
 
 **Logging.** Progress goes to stdout at INFO. `LSAR_QUIET=1` keeps only
 warnings and errors; `LSAR_LOG_LEVEL` (DEBUG, INFO, WARNING, ERROR) sets the
-level outright and wins over everything else. Without either, `logging.level`
-and `logging.file` in `config.yaml` apply. A program that imports LSAR can
+level outright and wins over everything else. `logging.file` in `config.yaml`
+adds a log file; `logging.level` there is the weakest setting, used only when
+neither variable is set and no host has chosen a level. A program that imports LSAR can
 quiet or redirect all of it at once, since every LSAR logger hangs off one
 `lsar` logger: `logging.getLogger("lsar").setLevel(logging.WARNING)`, or
 `lsar.utils.logger.configure_logging(level="WARNING", console=False,
