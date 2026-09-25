@@ -15,10 +15,14 @@ over Papers/calibration_anchors/ and produces:
    --force): per-dimension mean absolute difference + overall ICC-like
    consistency (Pearson r on overall scores).
 
-Writes calibration/anchors_edm.yaml with the proposed gates and a
-human-readable report to stdout. The EDM-ARS review_gate can then swap
-its absolute 5.5 threshold for these calibrated values (follow-up
-wiring, gated on the user's sign-off per the roadmap).
+Replaces the top-level (EDM conference) gate in
+calibration/anchors_edm.yaml with the proposal and prints a
+human-readable report to stdout. Every other key in that file is kept
+as it was -- above all ``venues:``, the journal thresholds (JEDM, JLA,
+AERA Open) that EDM-ARS's review gate and LSAR's prompt builder read.
+This script used to dump the proposal over the whole file, which
+deleted them. To re-anchor one of those journals, use
+calibration_reanchor_venue.py instead.
 """
 from __future__ import annotations
 
@@ -32,6 +36,22 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 ANCHORS = ROOT / "Papers" / "calibration_anchors"
 OUTPUTS = ROOT / "outputs"
+ANCHORS_PATH = ROOT / "calibration" / "anchors_edm.yaml"
+
+#: The top-level keys this script computes: the EDM conference gate.
+#: They are replaced as a set, so a key the new run does not produce
+#: (test-retest numbers from an earlier corpus, say) does not survive
+#: next to anchors it was never measured on.
+EDM_GATE_KEYS = (
+    "per_dimension_p25_full",
+    "n_anchors",
+    "overall_p25_full",
+    "overall_median_full",
+    "overall_median_short",
+    "strata_separation_ok",
+    "test_retest_pairs",
+    "test_retest_overall_mad",
+)
 
 
 def _find_scores() -> list[dict]:
@@ -72,6 +92,19 @@ def _find_scores() -> list[dict]:
         else:
             first[entry["slug"]] = entry
     return list(first.values()), retest  # type: ignore[return-value]
+
+
+def merge_edm_gate(proposal: dict, existing: dict) -> dict:
+    """The anchor file with its EDM gate replaced by ``proposal``.
+
+    Keys outside :data:`EDM_GATE_KEYS` -- ``venues:`` and anything
+    added later -- are carried over unchanged, after the gate.
+    """
+    merged = dict(proposal)
+    for key, value in (existing or {}).items():
+        if key not in EDM_GATE_KEYS and key not in merged:
+            merged[key] = value
+    return merged
 
 
 def _pctl(values: list[float], q: float) -> float:
@@ -133,11 +166,22 @@ def main() -> None:
             proposal["test_retest_overall_mad"] = round(mad, 3)
             print(f"test-retest: {len(pairs)} pairs, overall MAD={mad:.3f}")
 
-    out = ROOT / "calibration"
-    out.mkdir(exist_ok=True)
-    with open(out / "anchors_edm.yaml", "w", encoding="utf-8") as fh:
-        yaml.dump(proposal, fh, sort_keys=False, allow_unicode=True)
-    print(f"proposal written: {out / 'anchors_edm.yaml'}")
+    existing: dict = {}
+    if ANCHORS_PATH.exists():
+        existing = yaml.safe_load(ANCHORS_PATH.read_text(encoding="utf-8")) or {}
+    merged = merge_edm_gate(proposal, existing)
+    ANCHORS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    # Same dump settings as calibration_reanchor_venue.py, so the two
+    # scripts do not reformat each other's blocks.
+    ANCHORS_PATH.write_text(
+        yaml.safe_dump(merged, sort_keys=False, allow_unicode=False, width=100),
+        encoding="utf-8",
+    )
+    kept = [k for k in merged if k not in proposal]
+    print(
+        f"EDM gate written: {ANCHORS_PATH}"
+        + (f" (kept unchanged: {', '.join(kept)})" if kept else "")
+    )
 
 
 if __name__ == "__main__":

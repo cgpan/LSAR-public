@@ -48,26 +48,49 @@ weight vectors used. Three things to be honest about:
   sample of published work under one reviewer configuration. It is a triage
   signal for authors, not a decision.
 
-Rebuilding the calibration for a venue of your own is a three-step loop:
+Re-anchoring a journal that already has a block under `venues:` in
+`anchors_edm.yaml` (JEDM, JLA, AERA Open) is three steps:
 
 ```bash
-# 1. Fetch accepted papers from an OJS-based journal
+# 1. Fetch published papers from an OJS journal into Papers/anchors_jla/
 python scripts/calibration_fetch_ojs.py \
     --base https://jla.example.org/index.php/JLA --slug jla --max 12
 
-# 2. Review them (writes scores.json per paper under outputs/)
-python scripts/batch_review.py Papers/calibration_anchors/ --venue JLA
+# 2. Review them; each writes outputs/jla_<id>_<timestamp>/scores.json
+python scripts/batch_review.py Papers/anchors_jla/ --venue JLA
 
-# 3. Compute the thresholds and rewrite calibration/anchors_edm.yaml
+# 3. Compare the new P25 with the current one; add --write to apply it
+python scripts/calibration_reanchor_venue.py JLA --since 20260925 \
+    --reason "what changed since the last anchoring"
+```
+
+`calibration_reanchor_venue.py` uses the runs whose folder name starts with
+the venue key in lower case (`jla`, `aera_open`) and is stamped on or after
+`--since`, skips any review with no strengths or no weaknesses, and with
+`--write` replaces `venues.<VENUE>` alone, keeping the old numbers under
+`superseded:`. `--expect N` refuses a batch that does not have N anchors. It
+refuses a venue with no block yet: calibrating a new venue is not scripted.
+`calibration_fetch_jedm.py` and `calibration_fetch_aera_open.py` (ERIC) fetch
+the JEDM and AERA Open corpora into `Papers/anchors_jedm/` and
+`Papers/anchors_aera_open/`; `calibration_reanchor_venue.py` is also how the
+AERA Open threshold was corrected after its review template changed.
+
+The EDM conference gate is the file's top level and has its own loop:
+
+```bash
+# Papers/calibration_anchors/{full,short}/*.pdf plus manifest.csv
+python scripts/calibration_fetch_anchors.py
+python scripts/batch_review.py Papers/calibration_anchors/manifest.csv
 python scripts/calibration_analyze.py
 ```
 
-`calibration_analyze.py` takes no arguments: it reads every `scores.json`
-under `outputs/` against the manifest in `Papers/calibration_anchors/` and
-writes the gate proposal. Venue-specific fetchers exist for ERIC-indexed
-(`calibration_fetch_aera_open.py`) and JEDM (`calibration_fetch_jedm.py`)
-sources; `calibration_reanchor_venue.py` re-scores an existing corpus under a
-different review template, which is how the AERA Open threshold was corrected.
+`calibration_analyze.py` takes no arguments. It reads
+`Papers/calibration_anchors/manifest.csv` (columns `pdf_path` and `stratum`,
+which is `full` or `short`; the P25 comes from the `full` rows), matches each
+PDF to the `scores.json` under `outputs/` whose folder name contains the PDF's
+file name without `.pdf`, and replaces the top-level EDM gate in
+`anchors_edm.yaml`. The `venues:` block is kept as it was. The file is
+tracked, so `git diff calibration/` shows what a run changed.
 
 ## Architecture
 
