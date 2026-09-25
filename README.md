@@ -175,10 +175,16 @@ python scripts/batch_review.py ./papers/ --venue auto
 
 # From a CSV manifest of `pdf_path,venue` rows
 python scripts/batch_review.py manifest.csv
+
+# After `pip install -e .`, the single-paper review as a command
+lsar paper.pdf --venue EDM
 ```
 
 Options for `run_review.py`: `--venue`, `--config`, `--output-dir`, `--force`
-(ignore cached stage outputs), `-v/--verbose`.
+(ignore cached stage outputs), `-v/--verbose`. The `lsar` command takes only
+the PDF and `--venue` (default `auto`), writes to `outputs/` in the checkout
+like `run_review.py`, and prints the overall score and recommendation;
+`lsar --help` shows this.
 
 **Logging.** Progress goes to stdout at INFO. `LSAR_QUIET=1` keeps only
 warnings and errors; `LSAR_LOG_LEVEL` (DEBUG, INFO, WARNING, ERROR) sets the

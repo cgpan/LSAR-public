@@ -313,3 +313,45 @@ def test_the_console_script_prints_a_refused_review_without_a_traceback(
         pipeline_module.main()
     assert excinfo.value.code == 1
     assert "lsar: cut off at the token cap" in capsys.readouterr().err
+
+
+def test_the_console_script_answers_help_without_a_checkout_or_a_key(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """`lsar --help` used to be read as a PDF path: the pipeline was built
+    first and the answer was "DEEPSEEK_API_KEY is not set"."""
+    import lsar.pipeline as pipeline_module
+
+    class _MustNotBuild:
+        def __init__(self, *a, **k) -> None:
+            raise AssertionError("--help built the pipeline")
+
+    monkeypatch.setattr(pipeline_module, "LSARPipeline", _MustNotBuild)
+    monkeypatch.setattr(sys, "argv", ["lsar", "--help"])
+    with pytest.raises(SystemExit) as excinfo:
+        pipeline_module.main()
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert "usage: lsar" in out
+    assert "--venue" in out
+
+
+def test_the_console_script_passes_the_pdf_and_venue_on(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    import lsar.pipeline as pipeline_module
+
+    seen: dict = {}
+
+    class _Recorder:
+        def __init__(self, *a, **k) -> None:
+            pass
+
+        def run(self, pdf_path, venue=None):  # noqa: ANN001, ANN201
+            seen.update(pdf_path=pdf_path, venue=venue)
+            return "# report", {"scores": {}}
+
+    monkeypatch.setattr(pipeline_module, "LSARPipeline", _Recorder)
+    monkeypatch.setattr(sys, "argv", ["lsar", "--venue", "JLA", "paper.pdf"])
+    pipeline_module.main()
+    assert seen == {"pdf_path": Path("paper.pdf"), "venue": "JLA"}

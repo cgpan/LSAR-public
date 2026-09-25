@@ -433,20 +433,34 @@ class LSARPipeline:
         return run_stage6(metadata, venue, related_work, review, scores, output_dir, self.config)
 
 
-def main() -> None:
-    """Entry point for the lsar console script."""
+def main(argv: Optional[list[str]] = None) -> None:
+    """Entry point for the lsar console script: ``lsar <paper.pdf> [--venue VENUE]``.
+
+    The arguments are parsed before anything else happens, so ``--help``
+    answers without a checkout or an API key.
+    """
+    import argparse
     import sys
 
-    if len(sys.argv) < 2:
-        print("Usage: lsar <paper.pdf> [--venue VENUE]")
-        sys.exit(1)
-
-    pdf_path = Path(sys.argv[1])
-    venue = None
-    if "--venue" in sys.argv:
-        idx = sys.argv.index("--venue")
-        if idx + 1 < len(sys.argv):
-            venue = sys.argv[idx + 1]
+    parser = argparse.ArgumentParser(
+        prog="lsar",
+        description=(
+            "Review one paper with LSAR and print its overall score and "
+            "recommendation. Outputs go to outputs/<paper id>/ in the LSAR "
+            "checkout. For --config, --output-dir or --force, use "
+            "scripts/run_review.py in the checkout."
+        ),
+    )
+    parser.add_argument("pdf", type=Path, help="the paper to review (PDF)")
+    parser.add_argument(
+        "--venue",
+        default=None,
+        help="venue key such as EDM, JEDM, JLA or AERA_OPEN, or 'auto' to "
+        "detect it (default: auto)",
+    )
+    args = parser.parse_args(argv)
+    pdf_path = args.pdf
+    venue = args.venue
 
     from lsar.stage4_review_generation.reviewer import IncompleteReviewError
     from lsar.stage5_scoring import ScoringFailedError
