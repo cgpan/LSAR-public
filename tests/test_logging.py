@@ -193,6 +193,35 @@ def test_config_level_does_not_undo_a_host(tmp_path: Path) -> None:
     assert "probe-info" not in result.stdout
 
 
+def test_a_level_set_before_the_first_import_is_kept(tmp_path: Path) -> None:
+    """The README's advice, followed before importing LSAR: the level was
+    overwritten with INFO at import, and config.yaml's INFO then counted
+    as LSAR's own setting."""
+    cfg = _config(tmp_path, "INFO")
+    result = _run(f"""
+        import logging
+        logging.getLogger("lsar").setLevel(logging.WARNING)
+        from pathlib import Path
+        import lsar.pipeline
+        assert logging.getLogger("lsar").level == logging.WARNING, "import"
+        from lsar.utils.file_io import load_config
+        load_config(Path(r"{cfg}"))
+        assert logging.getLogger("lsar").level == logging.WARNING, "config"
+    """, _EMIT)
+    assert result.returncode == 0, result.stderr
+    assert "probe-info" not in result.stdout
+    assert "probe-warning" in result.stdout
+
+
+def test_the_environment_still_beats_a_level_set_before_import() -> None:
+    result = _run("""
+        import logging
+        logging.getLogger("lsar").setLevel(logging.WARNING)
+    """, _EMIT, LSAR_LOG_LEVEL="INFO")
+    assert result.returncode == 0, result.stderr
+    assert "probe-info" in result.stdout
+
+
 def test_lsar_quiet_set_after_the_first_import_applies_to_the_next_pipeline(
     tmp_path: Path,
 ) -> None:

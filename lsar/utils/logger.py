@@ -131,7 +131,15 @@ def _root_logger() -> logging.Logger:
         # last-resort handler would print every warning a second time.
         root.propagate = False
         env = _env_level()
-        _set_root_level(root, env if env is not None else logging.INFO)
+        if env is not None:
+            _set_root_level(root, env)
+        elif root.level != logging.NOTSET:
+            # A host set a level on "lsar" before its first LSAR import.
+            # That is the host's choice (step 3 above): keep it, and keep
+            # config.yaml's level from replacing it later.
+            _state["host_level"] = True
+        else:
+            _set_root_level(root, logging.INFO)
         _state["installed"] = True
     return root
 
