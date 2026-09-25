@@ -176,8 +176,8 @@ def configure_logging(
     root = _root_logger()
     if level is not None:
         _state["host_level"] = True
-        if _env_level() is None:
-            _set_root_level(root, _to_level(level))
+        env = _env_level()
+        _set_root_level(root, env if env is not None else _to_level(level))
     if console is not None:
         consoles = [h for h in root.handlers if isinstance(h, _ConsoleHandler)]
         if not console:
@@ -199,12 +199,19 @@ def apply_config_logging(logging_config: Optional[dict], base_dir: Path) -> None
     choice both win over it, and so does a level set on the ``lsar``
     logger directly. ``file`` is resolved against ``base_dir`` (the
     config file's directory) when relative.
+
+    The environment is read again here, not only at import: a host that
+    sets LSAR_QUIET after LSAR was first imported (a pre-flight import
+    check, an earlier review) still gets it on the next pipeline.
     """
+    root = _root_logger()
+    env = _env_level()
+    if env is not None:
+        _set_root_level(root, env)
     if not isinstance(logging_config, dict):
         return
-    root = _root_logger()
     level = logging_config.get("level")
-    if level and _env_level() is None and not _host_changed_level(root):
+    if level and env is None and not _host_changed_level(root):
         _set_root_level(root, _to_level(level))
     log_file = logging_config.get("file")
     if log_file:

@@ -127,7 +127,7 @@ def test_configure_logging_sets_the_level_unless_the_environment_did(
 
     monkeypatch.setenv("LSAR_LOG_LEVEL", "DEBUG")
     lsar_logger.configure_logging(level="ERROR")
-    assert restore_lsar_logger.level == logging.WARNING  # the person's env wins
+    assert restore_lsar_logger.level == logging.DEBUG  # the person's env wins
 
 
 def test_configure_logging_can_detach_the_console_and_write_a_file(
@@ -191,6 +191,25 @@ def test_config_level_does_not_undo_a_host(tmp_path: Path) -> None:
     """, _EMIT)
     assert result.returncode == 0, result.stderr
     assert "probe-info" not in result.stdout
+
+
+def test_lsar_quiet_set_after_the_first_import_applies_to_the_next_pipeline(
+    tmp_path: Path,
+) -> None:
+    """A host may import LSAR once (a pre-flight check) before deciding
+    to quiet it; the next config load must pick the variable up."""
+    cfg = _config(tmp_path, "INFO")
+    result = _run(f"""
+        import os
+        from pathlib import Path
+        import lsar.pipeline
+        os.environ["LSAR_QUIET"] = "1"
+        from lsar.utils.file_io import load_config
+        load_config(Path(r"{cfg}"))
+    """, _EMIT)
+    assert result.returncode == 0, result.stderr
+    assert "probe-info" not in result.stdout
+    assert "probe-warning" in result.stdout
 
 
 def test_config_file_is_written_relative_to_the_config(tmp_path: Path) -> None:
