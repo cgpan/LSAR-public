@@ -1,0 +1,150 @@
+"""LSAR must be installable, and an installed copy must find its checkout.
+
+pyproject.toml named a build backend, ``setuptools.backends._legacy``,
+that no setuptools release has ever shipped, so ``pip install .``,
+``pip install -e .``, ``pip install git+https://...`` and the ``lsar``
+console script all failed before reading a line of LSAR. Nothing noticed,
+because the README installs with ``pip install -r requirements.txt``,
+which never calls the backend.
+
+Fixing the backend exposed the next two problems: setuptools refused the
+flat layout (``outputs``, ``calibration`` and ``venue_criteria`` look
+like packages to it), and a regular wheel holds only the code while
+config.yaml, venue_criteria/ and calibration/ stay in the checkout.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import importlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import lsar.utils.file_io as file_io
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+tomllib = pytest.importorskip("tomllib")  # stdlib from 3.11
+
+
+def _pyproject() -> dict:
+    return tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+
+
+def test_the_declared_build_backend_can_be_imported() -> None:
+    backend = _pyproject()["build-system"]["build-backend"]
+    module = importlib.import_module(backend.split(":")[0])
+    assert hasattr(module, "build_wheel")
+
+
+def test_only_the_lsar_package_is_discovered() -> None:
+    find = _pyproject()["tool"]["setuptools"]["packages"]["find"]
+    assert find["include"] == ["lsar*"]
+
+
+def test_every_template_the_code_loads_ships_as_package_data() -> None:
+    """The review and report templates are read relative to the package."""
+    patterns = _pyproject()["tool"]["setuptools"]["package-data"]["lsar"]
+    package = REPO_ROOT / "lsar"
+    templates = [
+        p.relative_to(package).as_posix()
+        for p in package.rglob("*")
+        if p.is_file() and p.parent.name == "templates"
+    ]
+    assert templates, "expected review/report templates under lsar/"
+    unshipped = [t for t in templates if not any(fnmatch.fnmatch(t, pat) for pat in patterns)]
+    assert not unshipped, f"templates missing from package-data: {unshipped}"
+
+
+def test_the_console_script_target_exists() -> None:
+    target = _pyproject()["project"]["scripts"]["lsar"]
+    module_name, _, attr = target.partition(":")
+    assert callable(getattr(importlib.import_module(module_name), attr))
+
+
+# --- finding the checkout ------------------------------------------------
+
+
+def test_a_checkout_finds_itself() -> None:
+    assert file_io.get_project_root() == REPO_ROOT
+
+
+def test_prompt_lookups_still_resolve_to_the_same_directory() -> None:
+    """The venue-criteria lookups moved from __file__-relative paths to
+    get_project_root(). In a checkout the two must be the same directory,
+    or every review prompt would change."""
+    from lsar.stage4_review_generation import prompt_builder
+
+    assert Path(prompt_builder.__file__).resolve().parents[2] == file_io.get_project_root()
+
+
+def _install_outside_a_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Pretend file_io.py lives in a venv's site-packages inside a host
+    project that has its own config.yaml -- EDM-ARS's layout."""
+    host = tmp_path / "host_project"
+    fake = host / ".venv" / "Lib" / "site-packages" / "lsar" / "utils" / "file_io.py"
+    fake.parent.mkdir(parents=True)
+    (host / "config.yaml").write_text("llm: {}\n", encoding="utf-8")
+    monkeypatch.setattr(file_io, "__file__", str(fake))
+    return host
+
+
+def test_an_installed_copy_never_adopts_a_host_projects_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host = _install_outside_a_checkout(tmp_path, monkeypatch)
+    monkeypatch.delenv(file_io.LSAR_HOME_ENV, raising=False)
+    with pytest.raises(FileNotFoundError) as excinfo:
+        file_io.get_project_root()
+    assert str(host) not in str(excinfo.value)
+    assert file_io.LSAR_HOME_ENV in str(excinfo.value)
+
+
+def test_an_installed_copy_uses_lsar_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_outside_a_checkout(tmp_path, monkeypatch)
+    monkeypatch.setenv(file_io.LSAR_HOME_ENV, str(REPO_ROOT))
+    assert file_io.get_project_root() == REPO_ROOT
+
+
+def test_lsar_home_pointing_at_the_wrong_directory_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host = _install_outside_a_checkout(tmp_path, monkeypatch)
+    monkeypatch.setenv(file_io.LSAR_HOME_ENV, str(host))
+    with pytest.raises(FileNotFoundError, match="not an LSAR checkout"):
+        file_io.get_project_root()
+
+
+@pytest.mark.skipif(
+    os.environ.get("LSAR_TEST_BUILD") != "1",
+    reason="builds a wheel (slow); set LSAR_TEST_BUILD=1 to run",
+)
+def test_a_wheel_builds_and_carries_the_templates(tmp_path: Path) -> None:
+    import shutil
+    import zipfile
+
+    # Build from a copy: an in-tree build leaves build/ and *.egg-info
+    # behind in the checkout.
+    src = tmp_path / "src"
+    shutil.copytree(
+        REPO_ROOT, src,
+        ignore=shutil.ignore_patterns(
+            ".git", "build", "dist", "*.egg-info", "outputs", "__pycache__", ".env"
+        ),
+    )
+    subprocess.run(
+        [sys.executable, "-m", "pip", "wheel", str(src), "--no-deps",
+         "--no-build-isolation", "-w", str(tmp_path / "dist")],
+        check=True, capture_output=True,
+    )
+    (wheel,) = (tmp_path / "dist").glob("lsar-*.whl")
+    names = set(zipfile.ZipFile(wheel).namelist())
+    assert "lsar/stage4_review_generation/templates/edm_template.md" in names
+    assert "lsar/stage6_report/templates/report_template.md.j2" in names
+    assert not any(n.startswith(("calibration/", "venue_criteria/", "outputs/")) for n in names)

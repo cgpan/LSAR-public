@@ -1,6 +1,6 @@
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.backends._legacy:_Backend"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "lsar"
@@ -43,6 +43,20 @@ dev = [
 
 [project.scripts]
 lsar = "lsar.pipeline:main"
+
+[tool.setuptools.packages.find]
+# Only the code is a package. config.yaml, venue_criteria/ and
+# calibration/ stay in the checkout and are found through
+# lsar.utils.file_io.get_project_root(): run from a clone, install it
+# editable (`pip install -e .`), or set LSAR_HOME to a clone when the
+# package is installed anywhere else. See README "Setup".
+include = ["lsar*"]
+
+[tool.setuptools.package-data]
+lsar = [
+    "stage4_review_generation/templates/*.md",
+    "stage6_report/templates/*.j2",
+]
 
 [tool.ruff]
 line-length = 100

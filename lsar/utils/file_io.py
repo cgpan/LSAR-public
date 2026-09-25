@@ -5,6 +5,7 @@ paper ID generation for the LSAR pipeline.
 """
 
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -18,25 +19,60 @@ from lsar.utils.logger import get_logger
 logger = get_logger("lsar.file_io")
 
 
-def get_project_root() -> Path:
-    """Find the LSAR project root by looking for config.yaml.
+#: Environment variable naming an LSAR checkout, for when the package is
+#: installed somewhere that is not inside one (a plain `pip install .`
+#: or `pip install git+...` puts only the code in site-packages).
+#: EDM-ARS uses the same name for the same directory.
+LSAR_HOME_ENV = "LSAR_HOME"
 
-    Walks up from this file's location until config.yaml is found.
+
+def _is_project_root(path: Path) -> bool:
+    """A directory holding LSAR's config AND its venue criteria.
+
+    config.yaml alone is not enough. Walking up from an installed copy in
+    a virtualenv reaches the directory that holds the venv, and a host
+    project (EDM-ARS keeps its own config.yaml at its root) would then be
+    taken for LSAR's and its config loaded as LSAR's.
+    """
+    return (path / "config.yaml").is_file() and (path / "venue_criteria").is_dir()
+
+
+def get_project_root() -> Path:
+    """Find the LSAR project root: the checkout holding config.yaml.
+
+    Walks up from this file's location first, so a clone or an editable
+    install always uses its own tree, exactly as before. Only when the
+    package is not inside a checkout (a regular, non-editable install)
+    does it fall back to the directory named by ``LSAR_HOME``.
 
     Returns:
         Path to the project root directory.
 
     Raises:
-        FileNotFoundError: If config.yaml cannot be found.
+        FileNotFoundError: If no checkout can be found.
     """
     current = Path(__file__).resolve().parent
     for _ in range(10):
-        if (current / "config.yaml").exists():
+        if _is_project_root(current):
             return current
         current = current.parent
 
+    home = os.environ.get(LSAR_HOME_ENV, "").strip()
+    if home:
+        candidate = Path(home).expanduser().resolve()
+        if _is_project_root(candidate):
+            return candidate
+        raise FileNotFoundError(
+            f"{LSAR_HOME_ENV} is set to {candidate}, but that directory is not "
+            "an LSAR checkout (it needs config.yaml and venue_criteria/)."
+        )
+
     raise FileNotFoundError(
-        "Could not find project root (no config.yaml found in parent directories)"
+        "Could not find the LSAR project root: the lsar package is not inside "
+        "a checkout, and config.yaml, venue_criteria/ and calibration/ live "
+        f"in the checkout, not in the package. Set {LSAR_HOME_ENV} to a clone "
+        "of https://github.com/cgpan/LSAR-public, or install the clone with "
+        "`pip install -e .`."
     )
 
 

@@ -511,7 +511,14 @@ class PromptBuilder:
         }.get(venue)
         if not stem:
             return {}
-        path = self.templates_dir.parents[2] / "venue_criteria" / f"{stem}.yaml"
+        from lsar.utils.file_io import get_project_root
+
+        # The checkout root, not a path relative to this file: in a
+        # non-editable install this file sits in site-packages, where no
+        # venue_criteria/ exists, and the except below would quietly drop
+        # the venue's format facts from every review prompt. Outside the
+        # try on purpose -- a missing checkout must fail, not degrade.
+        path = get_project_root() / "venue_criteria" / f"{stem}.yaml"
         try:
             return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except Exception:  # noqa: BLE001

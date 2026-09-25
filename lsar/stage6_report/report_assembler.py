@@ -222,7 +222,12 @@ class ReportAssembler:
         }.get(venue)
         if not stem:
             return ""
-        path = Path(__file__).resolve().parents[2] / "venue_criteria" / f"{stem}.yaml"
+        from lsar.utils.file_io import get_project_root
+
+        # The checkout root, as in PromptBuilder._venue_criteria: a path
+        # relative to this file points into site-packages when LSAR is
+        # installed non-editable, and the note would silently vanish.
+        path = get_project_root() / "venue_criteria" / f"{stem}.yaml"
         try:
             criteria = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except Exception:  # noqa: BLE001

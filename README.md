@@ -96,6 +96,21 @@ cp .env.example .env          # then put your keys in .env, NOT in .env.example
 
 `.env.example` is tracked by git; `.env` is not. Keep real keys in `.env`.
 
+LSAR runs from a clone: `config.yaml`, `venue_criteria/` and `calibration/`
+live in the checkout, not in the Python package. For the `lsar` command as
+well, install the clone in editable mode with `pip install -e .`. A regular
+install (`pip install .` or `pip install git+https://github.com/cgpan/LSAR-public`)
+copies only the code into site-packages, so it also needs `LSAR_HOME` set to
+a clone:
+
+```bash
+export LSAR_HOME=/path/to/LSAR-public          # bash / zsh
+```
+
+```powershell
+$env:LSAR_HOME = "C:\path\to\LSAR-public"     # PowerShell; setx LSAR_HOME ... keeps it
+```
+
 At least one LLM provider is required:
 
 | Variable | Used for |
