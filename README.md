@@ -242,7 +242,8 @@ score one.
 failed, including when the scorer refused a half review, the pipeline filled in
 a 5 on every dimension and reported an ordinary-looking 5.0. Now nothing is
 scored: `LSARPipeline.run` raises `ScoringFailedError`, and `scoring_failed.json`
-sits where `scores.json` would be. A stored score whose dimensions all read
+sits where `scores.json` would be. A review that Stage 4 refuses, because it was
+cut off or has no weaknesses, ends the same way. A stored score whose dimensions all read
 "Default score (scoring failed)" is one of these and carries no information.
 
 **I4: the AERA Open threshold moved from 7.3 to 6.6** once anchors were reviewed
@@ -282,9 +283,9 @@ export LSAR_HOME="$PWD/LSAR-public"            # PowerShell: $env:LSAR_HOME = "$
 
 The `DEEPSEEK_API_KEY` that EDM-ARS loads is shared, so LSAR needs no `.env`
 of its own. Set `LSAR_QUIET=1` to keep LSAR's progress lines out of the
-EDM-ARS console. If LSAR cannot produce a score for a review, the pipeline
-raises `ScoringFailedError` rather than returning a report, and the gate
-receives no result for that review.
+EDM-ARS console. When a review comes back cut off or without weaknesses, or
+cannot be scored, the pipeline raises `ScoringFailedError` rather than
+returning a report, and the gate receives no result for that review.
 
 ## Disclaimer
 

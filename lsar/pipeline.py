@@ -81,6 +81,12 @@ class LSARPipeline:
 
         Returns:
             Tuple of (report_markdown, report_json).
+
+        Raises:
+            ScoringFailedError: No score exists for this review: Stage 4
+                returned a review that was cut off or had no weaknesses,
+                or Stage 5 could not score it. scoring_failed.json is
+                left in the output directory.
         """
         paper_id = generate_paper_id(pdf_path)
         if output_dir is None:
@@ -282,16 +288,38 @@ class LSARPipeline:
             )
 
         from lsar.stage4_review_generation import run_stage4
+        from lsar.stage4_review_generation.reviewer import IncompleteReviewError
+        from lsar.stage5_scoring import ScoringFailedError
+        from lsar.utils.retry import TruncatedResponseError
 
-        return run_stage4(
-            markdown_text,
-            metadata,
-            venue,
-            related_work,
-            output_dir,
-            self.config,
-            self._stage_client("review"),
-        )
+        try:
+            return run_stage4(
+                markdown_text,
+                metadata,
+                venue,
+                related_work,
+                output_dir,
+                self.config,
+                self._stage_client("review"),
+            )
+        except (IncompleteReviewError, TruncatedResponseError) as e:
+            # J1's guards refuse a review that was cut off or has no
+            # weaknesses. There is then nothing to score -- the same
+            # outcome as a Stage 5 failure -- so a host sees the same
+            # ScoringFailedError and scoring_failed.json, not a
+            # different exception for each place a review can be lost.
+            reason = str(e) or type(e).__name__
+            logger.error(
+                "Stage 4 produced no usable review: %s. No score was produced; "
+                "this review cannot be used for a gate or a calibration.",
+                reason,
+            )
+            self._record_scoring_failure(output_dir, e, reason, None, stage="review")
+            self._write_review_cost(output_dir)
+            raise ScoringFailedError(
+                f"Stage 4 produced no usable review ({reason}). No score was "
+                "produced, so this review is unusable for a gate or a calibration.",
+            ) from e
 
     def _run_or_load_stage5(
         self,
@@ -354,7 +382,11 @@ class LSARPipeline:
 
     @staticmethod
     def _record_scoring_failure(
-        output_dir: Path, exc: Exception, reason: str, code: Optional[str]
+        output_dir: Path,
+        exc: Exception,
+        reason: str,
+        code: Optional[str],
+        stage: str = "scoring",
     ) -> None:
         """Leave a record of the failure where scores.json would have been.
 
@@ -373,7 +405,7 @@ class LSARPipeline:
                 _json.dumps(
                     {
                         "failed": True,
-                        "stage": "scoring",
+                        "stage": stage,
                         "reason": reason,
                         "error_type": type(exc).__name__,
                         "code": code,
@@ -416,17 +448,25 @@ def main() -> None:
         if idx + 1 < len(sys.argv):
             venue = sys.argv[idx + 1]
 
+    from lsar.stage4_review_generation.reviewer import IncompleteReviewError
     from lsar.stage5_scoring import ScoringFailedError
-    from lsar.utils.retry import ProviderRequestError
+    from lsar.utils.retry import ProviderRequestError, TruncatedResponseError
 
     # The console script is what a `pip install` user runs first, and its
     # likeliest failures (no checkout found, no key, a refused key, a
-    # review that could not be scored) all carry a message that says
-    # what to do. Print that, not a traceback.
+    # review that could not be scored or came back cut off) all carry a
+    # message that says what to do. Print that, not a traceback.
     try:
         pipeline = LSARPipeline()
         _, report_json = pipeline.run(pdf_path, venue=venue)
-    except (FileNotFoundError, ValueError, ProviderRequestError, ScoringFailedError) as exc:
+    except (
+        FileNotFoundError,
+        ValueError,
+        ProviderRequestError,
+        ScoringFailedError,
+        IncompleteReviewError,
+        TruncatedResponseError,
+    ) as exc:
         print(f"lsar: {exc}", file=sys.stderr)
         sys.exit(1)
 

@@ -285,3 +285,31 @@ def test_the_console_script_reports_the_score(
     out = capsys.readouterr().out
     assert "Overall score: 6.5" in out
     assert "Weak Accept" in out
+
+
+@pytest.mark.parametrize("error", ["IncompleteReviewError", "TruncatedResponseError"])
+def test_the_console_script_prints_a_refused_review_without_a_traceback(
+    error: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """run() now reports a review Stage 4 refuses as ScoringFailedError;
+    main() names the two J1 guard errors as well, so neither reaches a
+    user as a traceback whichever way it arrives."""
+    import lsar.pipeline as pipeline_module
+    from lsar.stage4_review_generation import reviewer
+    from lsar.utils import retry
+
+    exc_type = getattr(reviewer, error, None) or getattr(retry, error)
+
+    class _Refused:
+        def __init__(self, *a, **k) -> None:
+            pass
+
+        def run(self, pdf_path, venue=None):  # noqa: ANN001, ANN201
+            raise exc_type("cut off at the token cap")
+
+    monkeypatch.setattr(pipeline_module, "LSARPipeline", _Refused)
+    monkeypatch.setattr(sys, "argv", ["lsar", "paper.pdf"])
+    with pytest.raises(SystemExit) as excinfo:
+        pipeline_module.main()
+    assert excinfo.value.code == 1
+    assert "lsar: cut off at the token cap" in capsys.readouterr().err

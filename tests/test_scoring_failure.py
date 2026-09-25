@@ -140,3 +140,80 @@ def test_a_host_that_catches_exceptions_gets_no_result(pipeline, tmp_path: Path)
             return None
 
     assert run_lsar() is None
+
+
+# --- a review Stage 4 refuses ----------------------------------------------
+#
+# The J1 guards also stop a review before Stage 5: the reviewer refuses one
+# with no weaknesses (IncompleteReviewError), and the client raises on a
+# response cut off at the token cap (TruncatedResponseError). Those escaped
+# run() as their own exceptions, so a host that recognises
+# ScoringFailedError -- as the README and EDM-ARS's gate both say it can --
+# saw a different error for the same outcome, and no scoring_failed.json
+# was left behind.
+
+_HALF_REVIEW = """## 1. Paper Summary
+A study of something.
+
+## 3. Strengths
+- A clear research question.
+"""
+
+
+def _stub_stages_1_to_3(pipe, review_client, scoring_client) -> None:
+    metadata = PaperMetadata(title="T", abstract="A")
+    venue = VenueClassification(venue="EDM", confidence=1.0, reasoning="given")
+    pipe._run_or_load_stage1 = lambda *a, **k: ("# paper", metadata)
+    pipe._run_or_load_stage2 = lambda *a, **k: venue
+    pipe._run_or_load_stage3 = lambda *a, **k: RelatedWork()
+    clients = {"review": review_client, "scoring": scoring_client}
+    pipe._stage_client = lambda stage: clients[stage]
+
+
+def test_a_review_with_no_weaknesses_is_a_scoring_failure(pipeline, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    review_client = MagicMock()
+    review_client.generate.return_value = _HALF_REVIEW
+    scorer_client = MagicMock()
+    _stub_stages_1_to_3(pipeline, review_client, scorer_client)
+
+    with pytest.raises(ScoringFailedError, match="no weaknesses parsed") as excinfo:
+        pipeline.run(tmp_path / "paper.pdf", venue="EDM", force=True, output_dir=out)
+
+    from lsar.stage4_review_generation.reviewer import IncompleteReviewError
+
+    assert isinstance(excinfo.value.__cause__, IncompleteReviewError)
+    scorer_client.generate_json.assert_not_called()
+    assert not (out / "scores.json").exists()
+    assert not (out / "LSAR_Review_Report.md").exists()
+    record = json.loads((out / "scoring_failed.json").read_text(encoding="utf-8"))
+    assert record["stage"] == "review"
+    assert record["error_type"] == "IncompleteReviewError"
+
+
+def test_a_truncated_review_is_a_scoring_failure(pipeline, tmp_path: Path) -> None:
+    from lsar.utils.retry import TruncatedResponseError
+
+    out = tmp_path / "out"
+    review_client = MagicMock()
+    review_client.generate.side_effect = TruncatedResponseError("hit the 16384-token cap")
+    _stub_stages_1_to_3(pipeline, review_client, MagicMock())
+
+    with pytest.raises(ScoringFailedError, match="16384-token cap"):
+        pipeline.run(tmp_path / "paper.pdf", venue="EDM", force=True, output_dir=out)
+    record = json.loads((out / "scoring_failed.json").read_text(encoding="utf-8"))
+    assert record["stage"] == "review"
+
+
+def test_other_stage4_failures_are_not_relabelled(pipeline, tmp_path: Path) -> None:
+    """Only the J1 refusals mean "no usable review"; a refused key keeps
+    its own type and code."""
+    from lsar.utils.retry import ProviderRequestError
+
+    review_client = MagicMock()
+    review_client.generate.side_effect = ProviderRequestError("NO_CREDIT", "top up")
+    _stub_stages_1_to_3(pipeline, review_client, MagicMock())
+
+    with pytest.raises(ProviderRequestError):
+        pipeline.run(tmp_path / "paper.pdf", venue="EDM", force=True,
+                     output_dir=tmp_path / "out")
