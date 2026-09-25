@@ -244,7 +244,7 @@ Now guarded three ways: the LLM client raises on a truncated or empty response,
 the reviewer rejects a review missing required sections, and the scorer refuses to
 score one.
 
-**Scoring failures became 5.0 reviews (fixed after 0.4.0).** When Stage 5
+**Scoring failures became 5.0 reviews (fixed in 0.4.1).** When Stage 5
 failed, including when the scorer refused a half review, the pipeline filled in
 a 5 on every dimension and reported an ordinary-looking 5.0. Now nothing is
 scored: `LSARPipeline.run` raises `ScoringFailedError`, and `scoring_failed.json`

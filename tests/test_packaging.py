@@ -355,3 +355,22 @@ def test_the_console_script_passes_the_pdf_and_venue_on(
     monkeypatch.setattr(sys, "argv", ["lsar", "--venue", "JLA", "paper.pdf"])
     pipeline_module.main()
     assert seen == {"pdf_path": Path("paper.pdf"), "venue": "JLA"}
+
+
+# --- the version --------------------------------------------------------
+
+
+def test_one_version_everywhere() -> None:
+    """pyproject.toml said 0.4.0 and lsar.__version__ 0.1.0, as did every
+    report's lsar_version, while the README dated a fix "after 0.4.0": an
+    installed copy could not say whether it had the fix."""
+    import lsar
+    from lsar.stage6_report.report_assembler import ReportAssembler
+
+    assert lsar.__version__ == _pyproject()["project"]["version"]
+
+    from tests.test_stage6 import _make_test_data
+
+    assembler = ReportAssembler({"verification": {"crossref_enabled": False}})
+    _, report_json = assembler.assemble(*_make_test_data())
+    assert report_json["lsar_version"] == lsar.__version__
