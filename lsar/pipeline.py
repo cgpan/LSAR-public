@@ -329,6 +329,7 @@ class LSARPipeline:
             # is no score to report, so none is reported.
             reason = str(e) or type(e).__name__
             code = getattr(e, "code", None)
+            code = code if isinstance(code, str) else None  # e.g. HTTPError.code is an int
             logger.error(
                 "Stage 5 failed: %s. No score was produced; this review cannot "
                 "be used for a gate or a calibration.",

@@ -187,9 +187,10 @@ Return a JSON object:
 
         except Exception as e:
             logger.error("Dimensional scoring failed: %s", e)
+            code = getattr(e, "code", None)
             raise ScoringFailedError(
                 f"the scoring model's answer could not be used: {e}",
-                code=getattr(e, "code", None),
+                code=code if isinstance(code, str) else None,
             ) from e
 
         # An answer with no dimension scores at all would otherwise be
