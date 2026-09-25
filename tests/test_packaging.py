@@ -245,3 +245,43 @@ def test_every_imported_package_is_declared_and_every_declared_one_is_used() -> 
     imported = _third_party_imports()
     assert imported - declared == set(), f"imported but not declared: {imported - declared}"
     assert declared - imported == set(), f"declared but never imported: {declared - imported}"
+
+
+# --- the console script ------------------------------------------------
+
+
+def test_the_console_script_prints_a_known_failure_instead_of_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    import lsar.pipeline as pipeline_module
+
+    class _NoCheckout:
+        def __init__(self, *a, **k) -> None:
+            raise FileNotFoundError("Set LSAR_HOME to a clone")
+
+    monkeypatch.setattr(pipeline_module, "LSARPipeline", _NoCheckout)
+    monkeypatch.setattr(sys, "argv", ["lsar", "paper.pdf"])
+    with pytest.raises(SystemExit) as excinfo:
+        pipeline_module.main()
+    assert excinfo.value.code == 1
+    assert "lsar: Set LSAR_HOME to a clone" in capsys.readouterr().err
+
+
+def test_the_console_script_reports_the_score(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    import lsar.pipeline as pipeline_module
+
+    class _Scored:
+        def __init__(self, *a, **k) -> None:
+            pass
+
+        def run(self, pdf_path, venue=None):  # noqa: ANN001, ANN201
+            return "# report", {"scores": {"overall_score": 6.5, "recommendation": "Weak Accept"}}
+
+    monkeypatch.setattr(pipeline_module, "LSARPipeline", _Scored)
+    monkeypatch.setattr(sys, "argv", ["lsar", "paper.pdf", "--venue", "EDM"])
+    pipeline_module.main()
+    out = capsys.readouterr().out
+    assert "Overall score: 6.5" in out
+    assert "Weak Accept" in out

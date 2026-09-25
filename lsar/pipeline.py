@@ -416,5 +416,20 @@ def main() -> None:
         if idx + 1 < len(sys.argv):
             venue = sys.argv[idx + 1]
 
-    pipeline = LSARPipeline()
-    pipeline.run(pdf_path, venue=venue)
+    from lsar.stage5_scoring import ScoringFailedError
+    from lsar.utils.retry import ProviderRequestError
+
+    # The console script is what a `pip install` user runs first, and its
+    # likeliest failures (no checkout found, no key, a refused key, a
+    # review that could not be scored) all carry a message that says
+    # what to do. Print that, not a traceback.
+    try:
+        pipeline = LSARPipeline()
+        _, report_json = pipeline.run(pdf_path, venue=venue)
+    except (FileNotFoundError, ValueError, ProviderRequestError, ScoringFailedError) as exc:
+        print(f"lsar: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    scores = report_json.get("scores", {})
+    print(f"Overall score: {scores.get('overall_score', 'N/A')}")
+    print(f"Recommendation: {scores.get('recommendation', 'N/A')}")
