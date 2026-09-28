@@ -6,9 +6,12 @@ JSON output across different LLM providers.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import re
-from typing import Optional, Protocol, runtime_checkable
+from datetime import datetime, timezone
+from typing import Iterator, Optional, Protocol, runtime_checkable
 
 from lsar.utils.credentials import read_key
 from lsar.utils.logger import get_logger
@@ -32,6 +35,24 @@ _TRUNCATION_REASONS = {"length", "max_tokens", "MAX_TOKENS"}
 # cannot be turned into a defensible cost.
 _USAGE_LOG: list = []
 
+# The pipeline stage that is calling. A client is shared by every stage
+# that resolves to the same model (LSARPipeline._stage_client), so the
+# client cannot know which stage is using it; the pipeline says so with
+# metering_stage() around each stage.
+_CURRENT_STAGE: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "lsar_metering_stage", default=""
+)
+
+
+@contextlib.contextmanager
+def metering_stage(stage: str) -> Iterator[None]:
+    """Label every LLM call made inside the block with *stage*."""
+    token = _CURRENT_STAGE.set(stage)
+    try:
+        yield
+    finally:
+        _CURRENT_STAGE.reset(token)
+
 
 def reset_usage_log() -> None:
     """Start a fresh measurement window (called per review)."""
@@ -45,32 +66,50 @@ def drain_usage_log() -> list:
     return out
 
 
-def _meter(response, model: str, provider: str, stage: str = "") -> None:
-    """Record one call's usage. Never raises into the caller."""
+def _int_field(obj, *names: str) -> int:
+    """The first of *names* on *obj* that holds a number, else 0."""
+    for n in names:
+        v = getattr(obj, n, None)
+        if isinstance(v, (int, float)):
+            return int(v)
+    return 0
+
+
+def _meter(response, model: str, provider: str, stage: Optional[str] = None) -> None:
+    """Record one call's usage. Never raises into the caller.
+
+    Each row is one call, stamped with the UTC time its answer arrived
+    and the pipeline stage that made it, so a host can price calls
+    whose rate depends on the time of day (DeepSeek's off-peak hours)
+    and see which stage spent what.
+    """
     try:
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         usage = getattr(response, "usage", None)
         if usage is None:
             return
 
-        def _get(*names):
-            for n in names:
-                v = getattr(usage, n, None)
-                if isinstance(v, (int, float)):
-                    return int(v)
-            return 0
-
-        cached = _get("prompt_cache_hit_tokens", "cache_read_input_tokens")
+        cached = _int_field(usage, "prompt_cache_hit_tokens", "cache_read_input_tokens")
         if not cached:
             details = getattr(usage, "prompt_tokens_details", None)
             if details is not None:
-                cached = int(getattr(details, "cached_tokens", 0) or 0)
+                cached = _int_field(details, "cached_tokens")
+        # Reasoning ("thinking") tokens bill as output and are already
+        # inside completion_tokens; kept apart so a host can see how much
+        # of a call's budget went to reasoning rather than the answer.
+        reasoning = 0
+        completion_details = getattr(usage, "completion_tokens_details", None)
+        if completion_details is not None:
+            reasoning = _int_field(completion_details, "reasoning_tokens")
         _USAGE_LOG.append({
+            "timestamp": timestamp,
             "provider": provider,
             "model": model,
-            "stage": stage,
-            "prompt_tokens": _get("prompt_tokens", "input_tokens"),
-            "completion_tokens": _get("completion_tokens", "output_tokens"),
+            "stage": stage or _CURRENT_STAGE.get(),
+            "prompt_tokens": _int_field(usage, "prompt_tokens", "input_tokens"),
+            "completion_tokens": _int_field(usage, "completion_tokens", "output_tokens"),
             "cached_prompt_tokens": cached,
+            "reasoning_tokens": reasoning,
         })
     except Exception:  # noqa: BLE001 - metering is never fatal
         pass

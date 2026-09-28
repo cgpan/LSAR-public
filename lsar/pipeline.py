@@ -26,6 +26,7 @@ from lsar.utils.file_io import (
 from lsar.utils.llm_client import (
     check_calibration_pin,
     create_llm_client,
+    metering_stage,
     resolve_stage_model,
 )
 from lsar.utils.logger import get_logger
@@ -105,29 +106,39 @@ class LSARPipeline:
 
         reset_usage_log()
 
+        # Each stage runs under metering_stage(<its llm.stage_models key>),
+        # so every row of token_usage.json says which stage made the call.
+
         # Stage 1: Ingestion
         logger.info("Stage 1: PDF Ingestion")
-        markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
+        with metering_stage("ingestion"):
+            markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
 
         # Stage 2: Venue Classification
         logger.info("Stage 2: Venue Classification")
-        venue_result = self._run_or_load_stage2(markdown_text, metadata, venue, output_dir, force)
+        with metering_stage("venue_classification"):
+            venue_result = self._run_or_load_stage2(
+                markdown_text, metadata, venue, output_dir, force
+            )
 
         # Stage 3: Related Work
         logger.info("Stage 3: Related Work Retrieval")
-        related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
+        with metering_stage("related_work"):
+            related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
 
         # Stage 4: Review Generation
         logger.info("Stage 4: Review Generation")
-        review, review_md = self._run_or_load_stage4(
-            markdown_text, metadata, venue_result, related_work, output_dir, force
-        )
+        with metering_stage("review"):
+            review, review_md = self._run_or_load_stage4(
+                markdown_text, metadata, venue_result, related_work, output_dir, force
+            )
 
         # Stage 5: Scoring
         logger.info("Stage 5: Dimensional Scoring")
-        scores = self._run_or_load_stage5(
-            markdown_text, metadata, venue_result, review, output_dir, force
-        )
+        with metering_stage("scoring"):
+            scores = self._run_or_load_stage5(
+                markdown_text, metadata, venue_result, review, output_dir, force
+            )
 
         # Stage 6: Report Assembly
         logger.info("Stage 6: Report Assembly")
@@ -151,6 +162,12 @@ class LSARPipeline:
         gate can run up to 3 sampled reviews per cycle — and none of it
         was previously measured. Counts are raw; pricing is applied by
         the consumer so a rate change re-prices history.
+
+        ``calls`` holds one row per LLM call, in call order, with the UTC
+        time its answer arrived (``timestamp``), ``model``, ``stage`` and
+        its prompt, completion, cached-prompt and reasoning tokens, so a
+        host can price each call at the rate in force when it was made.
+        The top-level totals are kept for hosts that read only those.
         """
         try:
             import json as _json
@@ -168,20 +185,25 @@ class LSARPipeline:
                     c["cached_prompt_tokens"] for c in calls
                 ),
                 "by_model": {},
+                "by_stage": {},
                 "calls": calls,
                 "note": (
                     "MEASURED provider usage for one LSAR review. Prompt and "
-                    "completion are separate because they price differently."
+                    "completion are separate because they price differently. "
+                    "Each row of 'calls' is one call; its 'timestamp' is the "
+                    "UTC time the answer arrived, for time-of-day pricing."
                 ),
             }
             for c in calls:
-                m = payload["by_model"].setdefault(
-                    c["model"], {"n_calls": 0, "prompt_tokens": 0,
-                                 "completion_tokens": 0}
-                )
-                m["n_calls"] += 1
-                m["prompt_tokens"] += c["prompt_tokens"]
-                m["completion_tokens"] += c["completion_tokens"]
+                for key, group in (("by_model", c["model"]),
+                                   ("by_stage", c.get("stage") or "unlabelled")):
+                    m = payload[key].setdefault(
+                        group, {"n_calls": 0, "prompt_tokens": 0,
+                                "completion_tokens": 0}
+                    )
+                    m["n_calls"] += 1
+                    m["prompt_tokens"] += c["prompt_tokens"]
+                    m["completion_tokens"] += c["completion_tokens"]
             (output_dir / "token_usage.json").write_text(
                 _json.dumps(payload, indent=2), encoding="utf-8"
             )
