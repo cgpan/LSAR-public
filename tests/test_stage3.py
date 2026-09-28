@@ -113,3 +113,19 @@ class TestSummarizer:
         assert len(summaries) == 2
         assert "Paper A" in summaries
         assert "Paper B" in summaries
+
+    def test_the_budget_fits_the_longest_summary_it_asks_for(self):
+        """max_tokens was 512 while the prompt asks for up to 400 words,
+        about 530 tokens or more, so a full-length summary was cut off
+        at the cap and refused. Hold the budget to the prompt: at least
+        1.5 tokens per requested word."""
+        import re
+
+        mock_llm = MagicMock()
+        mock_llm.generate.return_value = "A summary."
+        Summarizer(mock_llm).summarize_top_papers(
+            [(CandidatePaper(title="Paper A", abstract="About KT"), 9.0)], "context"
+        )
+        kwargs = mock_llm.generate.call_args.kwargs
+        upper = int(re.search(r"\((\d+)-(\d+) words\)", kwargs["prompt"]).group(2))
+        assert kwargs["max_tokens"] >= 1.5 * upper

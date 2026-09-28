@@ -210,8 +210,8 @@ class TestStageModelTiering:
             "provider": "deepseek",
             "model": "deepseek-v4-pro",
             "stage_models": {
-                "ingestion": "deepseek-v4-flash",
-                "related_work": "deepseek-v4-flash",
+                "ingestion": "deepseek-flash",
+                "related_work": "deepseek-flash",
                 "review": "deepseek-v4-pro",
             },
         }
@@ -220,7 +220,7 @@ class TestStageModelTiering:
     def test_resolve_stage_override(self):
         from lsar.utils.llm_client import resolve_stage_model
 
-        assert resolve_stage_model(self.CFG, "ingestion") == "deepseek-v4-flash"
+        assert resolve_stage_model(self.CFG, "ingestion") == "deepseek-flash"
         assert resolve_stage_model(self.CFG, "review") == "deepseek-v4-pro"
 
     def test_resolve_unlisted_stage_falls_back_to_default(self):
@@ -232,7 +232,7 @@ class TestStageModelTiering:
     def test_stage_client_gets_stage_model(self):
         with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "test-key"}):
             client = create_llm_client(self.CFG, stage="ingestion")
-            assert client.model == "deepseek-v4-flash"
+            assert client.model == "deepseek-flash"
             default = create_llm_client(self.CFG)
             assert default.model == "deepseek-v4-pro"
 
@@ -242,7 +242,7 @@ class TestStageModelTiering:
         from lsar.utils.llm_client import check_calibration_pin
 
         with mock_patch("lsar.utils.llm_client.logger") as mock_logger:
-            check_calibration_pin("review", "deepseek-v4-flash")
+            check_calibration_pin("review", "deepseek-flash")
         assert mock_logger.warning.called
         assert "INVALID" in mock_logger.warning.call_args[0][0]
 
@@ -253,7 +253,7 @@ class TestStageModelTiering:
 
         with mock_patch("lsar.utils.llm_client.logger") as mock_logger:
             check_calibration_pin("review", "deepseek-v4-pro")
-            check_calibration_pin("ingestion", "deepseek-v4-flash")
+            check_calibration_pin("ingestion", "deepseek-flash")
         assert not mock_logger.warning.called
 
     def test_repo_config_pins_review_and_scoring(self):
@@ -272,7 +272,48 @@ class TestStageModelTiering:
         cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
         assert resolve_stage_model(cfg, "review") == CALIBRATION_PINNED_MODEL
         assert resolve_stage_model(cfg, "scoring") == CALIBRATION_PINNED_MODEL
-        assert resolve_stage_model(cfg, "ingestion") == "deepseek-v4-flash"
+        # The cheap tier's id is `deepseek-flash`. This asserted
+        # `deepseek-v4-flash` until 2026-09-20, by which time the API had
+        # stopped serving that id -- so the three light stages were
+        # calling a model that does not exist, and the test agreed with
+        # them because it was pinned to the same dead string.
+        assert resolve_stage_model(cfg, "ingestion") == "deepseek-flash"
+
+    def test_repo_config_names_no_retired_model(self):
+        """Every model id the shipped config routes to must still be served.
+
+        Pinning one literal (above) is how the dead id survived: the test
+        and the config agreed with each other and nobody asked the API.
+        """
+        from pathlib import Path
+
+        import yaml
+
+        from lsar.utils.llm_client import RETIRED_MODEL_IDS
+
+        cfg_path = Path(__file__).resolve().parent.parent / "config.yaml"
+        llm = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))["llm"]
+        configured = {llm["model"], *llm.get("stage_models", {}).values()}
+        assert not configured & set(RETIRED_MODEL_IDS), configured
+
+    def test_retired_model_warns_at_client_construction(self):
+        from unittest.mock import patch as mock_patch
+
+        cfg = {"llm": {"provider": "deepseek", "model": "deepseek-v4-pro",
+                       "stage_models": {"related_work": "deepseek-v4-flash"}}}
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "test-key"}):
+            with mock_patch("lsar.utils.llm_client.logger") as mock_logger:
+                create_llm_client(cfg, stage="related_work")
+        messages = [c.args[0] % c.args[1:] for c in mock_logger.warning.call_args_list]
+        assert any("no longer serves" in m and "deepseek-flash" in m for m in messages)
+
+    def test_served_model_does_not_warn_as_retired(self):
+        from unittest.mock import patch as mock_patch
+
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "test-key"}):
+            with mock_patch("lsar.utils.llm_client.logger") as mock_logger:
+                create_llm_client(self.CFG, stage="ingestion")
+        assert not mock_logger.warning.called
 
     def test_pipeline_stage_client_cache_shares_by_model(self, tmp_path):
         """Stages resolving to the same model share one client."""

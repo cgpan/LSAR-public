@@ -89,14 +89,54 @@ class TestDimensionalScorer:
         with pytest.raises(ValueError):
             scorer.score("text", metadata, venue, ReviewOutput())
 
-    def test_default_scores_on_failure(self):
-        mock_llm = MagicMock()
-        mock_llm.generate_json.side_effect = Exception("API error")
+    # This used to be test_default_scores_on_failure, which pinned the
+    # defect: a failed call returned a 5 on every dimension, an overall
+    # 5.0 indistinguishable from a real review. A failure now raises.
+
+    def _score_with(self, mock_llm):
+        from lsar.models import PaperMetadata, VenueClassification
 
         scorer = DimensionalScorer(mock_llm, {})
-        defaults = scorer._default_scores()
-        assert len(defaults) == 8
-        assert all(s.score == 5 for s in defaults)
+        return scorer.score(
+            "text",
+            PaperMetadata(title="Test", abstract="Test"),
+            VenueClassification(venue="EDM", confidence=0.85, reasoning="test"),
+            ReviewOutput(strengths=["Good"], weaknesses=["Bad"]),
+        )
+
+    def test_a_failed_call_raises_instead_of_scoring_five(self):
+        import pytest
+
+        from lsar.stage5_scoring import ScoringFailedError
+
+        mock_llm = MagicMock()
+        mock_llm.generate_json.side_effect = Exception("API error")
+        with pytest.raises(ScoringFailedError, match="API error"):
+            self._score_with(mock_llm)
+        assert not hasattr(DimensionalScorer, "_default_scores")
+
+    def test_an_answer_with_no_dimensions_raises(self):
+        """Otherwise every dimension would be filled in with a 5."""
+        import pytest
+
+        from lsar.stage5_scoring import ScoringFailedError
+
+        mock_llm = MagicMock()
+        mock_llm.generate_json.return_value = {"scores": "wrong key"}
+        with pytest.raises(ScoringFailedError, match="no dimension scores"):
+            self._score_with(mock_llm)
+
+    def test_a_provider_reason_is_carried(self):
+        import pytest
+
+        from lsar.stage5_scoring import ScoringFailedError
+        from lsar.utils.retry import ProviderRequestError
+
+        mock_llm = MagicMock()
+        mock_llm.generate_json.side_effect = ProviderRequestError("NO_CREDIT", "no balance")
+        with pytest.raises(ScoringFailedError) as excinfo:
+            self._score_with(mock_llm)
+        assert excinfo.value.code == "NO_CREDIT"
 
 
 class TestScoreCalibrator:

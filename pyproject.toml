@@ -1,10 +1,10 @@
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.backends._legacy:_Backend"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "lsar"
-version = "0.4.0"
+version = "0.4.1"
 description = "Learning Science Auto-Reviewer — automated paper review for AIED, EDM, L@S, LAK"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -23,9 +23,10 @@ dependencies = [
     "Jinja2>=3.1.4",
     "tenacity>=8.2.0",
     "PyMuPDF>=1.24.0",
-    "pymupdf4llm>=0.0.10",
+    # The converter the calibration anchors were reviewed with; see the
+    # note in requirements.txt before changing it.
+    "pymupdf4llm==1.27.2.2",
     "arxiv>=2.1.0",
-    "semanticscholar>=0.8.0",
     "fpdf2>=2.8.0",
 ]
 
@@ -43,6 +44,20 @@ dev = [
 
 [project.scripts]
 lsar = "lsar.pipeline:main"
+
+[tool.setuptools.packages.find]
+# Only the code is a package. config.yaml, venue_criteria/ and
+# calibration/ stay in the checkout and are found through
+# lsar.utils.file_io.get_project_root(): run from a clone, install it
+# editable (`pip install -e .`), or set LSAR_HOME to a clone when the
+# package is installed anywhere else. See README "Setup".
+include = ["lsar*"]
+
+[tool.setuptools.package-data]
+lsar = [
+    "stage4_review_generation/templates/*.md",
+    "stage6_report/templates/*.j2",
+]
 
 [tool.ruff]
 line-length = 100

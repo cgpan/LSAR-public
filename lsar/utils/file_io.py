@@ -5,6 +5,7 @@ paper ID generation for the LSAR pipeline.
 """
 
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -13,30 +14,66 @@ from typing import Optional
 import yaml
 from dotenv import load_dotenv
 
-from lsar.utils.logger import get_logger
+from lsar.utils.credentials import PROVIDER_KEY_ENV, read_key
+from lsar.utils.logger import apply_config_logging, get_logger
 
 logger = get_logger("lsar.file_io")
 
 
-def get_project_root() -> Path:
-    """Find the LSAR project root by looking for config.yaml.
+#: Environment variable naming an LSAR checkout, for when the package is
+#: installed somewhere that is not inside one (a plain `pip install .`
+#: or `pip install git+...` puts only the code in site-packages).
+#: EDM-ARS uses the same name for the same directory.
+LSAR_HOME_ENV = "LSAR_HOME"
 
-    Walks up from this file's location until config.yaml is found.
+
+def _is_project_root(path: Path) -> bool:
+    """A directory holding LSAR's config AND its venue criteria.
+
+    config.yaml alone is not enough. Walking up from an installed copy in
+    a virtualenv reaches the directory that holds the venv, and a host
+    project (EDM-ARS keeps its own config.yaml at its root) would then be
+    taken for LSAR's and its config loaded as LSAR's.
+    """
+    return (path / "config.yaml").is_file() and (path / "venue_criteria").is_dir()
+
+
+def get_project_root() -> Path:
+    """Find the LSAR project root: the checkout holding config.yaml.
+
+    Walks up from this file's location first, so a clone or an editable
+    install always uses its own tree, exactly as before. Only when the
+    package is not inside a checkout (a regular, non-editable install)
+    does it fall back to the directory named by ``LSAR_HOME``.
 
     Returns:
         Path to the project root directory.
 
     Raises:
-        FileNotFoundError: If config.yaml cannot be found.
+        FileNotFoundError: If no checkout can be found.
     """
     current = Path(__file__).resolve().parent
     for _ in range(10):
-        if (current / "config.yaml").exists():
+        if _is_project_root(current):
             return current
         current = current.parent
 
+    home = os.environ.get(LSAR_HOME_ENV, "").strip()
+    if home:
+        candidate = Path(home).expanduser().resolve()
+        if _is_project_root(candidate):
+            return candidate
+        raise FileNotFoundError(
+            f"{LSAR_HOME_ENV} is set to {candidate}, but that directory is not "
+            "an LSAR checkout (it needs config.yaml and venue_criteria/)."
+        )
+
     raise FileNotFoundError(
-        "Could not find project root (no config.yaml found in parent directories)"
+        "Could not find the LSAR project root: the lsar package is not inside "
+        "a checkout, and config.yaml, venue_criteria/ and calibration/ live "
+        f"in the checkout, not in the package. Set {LSAR_HOME_ENV} to a clone "
+        "of https://github.com/cgpan/LSAR-public, or install the clone with "
+        "`pip install -e .`."
     )
 
 
@@ -56,12 +93,18 @@ def load_config(config_path: Optional[Path] = None) -> dict:
 
     config = read_yaml(config_path)
 
-    _load_credentials(config_path)
+    # The `logging` block was never read. Its level is the weakest
+    # setting (see lsar.utils.logger), so applying it cannot undo a
+    # host's LSAR_QUIET or an explicit -v.
+    apply_config_logging((config or {}).get("logging"), Path(config_path).parent)
+
+    provider = ((config or {}).get("llm") or {}).get("provider")
+    _load_credentials(config_path, provider=provider)
 
     return config
 
 
-def _load_credentials(config_path: Path) -> None:
+def _load_credentials(config_path: Path, provider: Optional[str] = None) -> None:
     """Load .env, looking beside the config AND at the project root.
 
     This used to look only beside the config file. Pass --config for a
@@ -74,6 +117,13 @@ def _load_credentials(config_path: Path) -> None:
 
     A .env beside the config still wins, so a genuinely per-config
     environment is still possible; the project root is the fallback.
+
+    Finding no .env is only worth a warning when the key is not already
+    in the environment. A host that imports LSAR (EDM-ARS loads its own
+    .env first) has the key, and "every provider call will fail" in the
+    middle of a review that then succeeds sends people chasing nothing.
+    ``provider`` names the key to check; without it, any provider's key
+    counts.
     """
     candidates = [config_path.parent / ".env"]
     try:
@@ -89,11 +139,24 @@ def _load_credentials(config_path: Path) -> None:
             logger.debug("Loaded .env from %s", env_path)
             return
 
+    looked_in = " and ".join(str(c.parent) for c in candidates)
+    if provider in PROVIDER_KEY_ENV:
+        key_envs = [PROVIDER_KEY_ENV[provider]]
+    else:
+        key_envs = list(PROVIDER_KEY_ENV.values())
+    present = [k for k in key_envs if read_key(k)]
+    if present:
+        logger.debug(
+            "No .env found (looked in %s); using %s from the environment.",
+            looked_in, present[0],
+        )
+        return
+
     logger.warning(
-        "No .env found (looked in %s). API keys must already be in the "
-        "environment, or every provider call will fail as an "
-        "authentication error.",
-        " and ".join(str(c.parent) for c in candidates),
+        "No .env found (looked in %s) and %s is not set in the environment, "
+        "so every provider call will fail as an authentication error.",
+        looked_in,
+        " or ".join(key_envs),
     )
 
 

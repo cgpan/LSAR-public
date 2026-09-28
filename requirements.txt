@@ -1,10 +1,13 @@
-# LSAR Dependencies
+# LSAR runtime dependencies.
+# Keep this list identical to [project].dependencies in pyproject.toml;
+# tests/test_packaging.py checks that they agree. Test and lint tools are
+# in requirements-dev.txt.
 
 # LLM Providers
 anthropic>=0.39.0
 openai>=1.50.0
 
-# HTTP
+# HTTP (httpx: LLM/search clients; requests: calibration fetch scripts)
 httpx>=0.27.0
 requests>=2.31.0
 
@@ -20,18 +23,17 @@ tenacity>=8.2.0
 
 # PDF Conversion
 PyMuPDF>=1.24.0
-pymupdf4llm>=0.0.10,<1.0.0
+# Pinned to the converter every calibration anchor was reviewed with.
+# The PDF-to-Markdown text is what the review and the score are built
+# from, so a different converter moves the numbers the gates in
+# calibration/anchors_edm.yaml are compared against. pymupdf4llm
+# 1.27.2.2 itself pins PyMuPDF and pymupdf_layout to 1.27.2.2, so this
+# one line fixes the whole converter stack. Change it only together
+# with a re-anchoring.
+pymupdf4llm==1.27.2.2
 
-# Search APIs
+# Search APIs (Semantic Scholar is queried over httpx; no client library)
 arxiv>=2.1.0
-semanticscholar>=0.8.0
 
 # PDF Export (optional)
 fpdf2>=2.8.0
-
-# Testing
-pytest>=7.4.0
-pytest-mock>=3.12.0
-
-# Linting
-ruff>=0.5.0

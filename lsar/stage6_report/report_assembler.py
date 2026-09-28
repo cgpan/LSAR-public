@@ -14,6 +14,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
+from lsar import __version__
 from lsar.models import (
     PaperMetadata,
     RelatedWork,
@@ -222,7 +223,12 @@ class ReportAssembler:
         }.get(venue)
         if not stem:
             return ""
-        path = Path(__file__).resolve().parents[2] / "venue_criteria" / f"{stem}.yaml"
+        from lsar.utils.file_io import get_project_root
+
+        # The checkout root, as in PromptBuilder._venue_criteria: a path
+        # relative to this file points into site-packages when LSAR is
+        # installed non-editable, and the note would silently vanish.
+        path = get_project_root() / "venue_criteria" / f"{stem}.yaml"
         try:
             criteria = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except Exception:  # noqa: BLE001
@@ -274,7 +280,7 @@ class ReportAssembler:
         llm_raw_score = llm_score_match.group(1) if llm_score_match else "N/A (placeholder obeyed)"
 
         logger.info(
-            "Score comparison — Calibrator: %.1f (%s), LLM raw: %s",
+            "Score comparison - Calibrator: %.1f (%s), LLM raw: %s",
             scores.overall_score,
             scores.recommendation,
             llm_raw_score,
@@ -406,13 +412,16 @@ class ReportAssembler:
             review.related_work_comparison, related_work
         )
         return {
-            "lsar_version": "0.1.0",
+            "lsar_version": __version__,
             "review_date": review_date,
             "paper": metadata.to_dict(),
             "venue_classification": venue.to_dict(),
             "related_work": {
                 "count": len(related_work.scored_papers),
                 "papers": [sp.to_dict() for sp in related_work.scored_papers],
+                # How many of the summaries the review saw were real;
+                # see Summarizer.health. {} when not recorded.
+                "summary_health": dict(related_work.summary_health),
             },
             "review": {
                 "paper_summary": review.paper_summary,

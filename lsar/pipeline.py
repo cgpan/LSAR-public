@@ -26,6 +26,8 @@ from lsar.utils.file_io import (
 from lsar.utils.llm_client import (
     check_calibration_pin,
     create_llm_client,
+    is_input_stage,
+    metering_stage,
     resolve_stage_model,
 )
 from lsar.utils.logger import get_logger
@@ -46,10 +48,13 @@ class LSARPipeline:
         self.config = load_config(config_path)
         self.llm_client = create_llm_client(self.config)
         # Per-stage client cache for model tiering (llm.stage_models):
-        # keyed by resolved model string so stages sharing a model share
-        # one client. The default client above covers unlisted stages.
-        self._stage_clients: dict[str, object] = {
-            resolve_stage_model(self.config, None): self.llm_client
+        # keyed by (resolved model, is an input stage), so stages sharing
+        # a model share one client, but an input stage (1-3) never shares
+        # the review/scoring client: input stages send DeepSeek's
+        # thinking switch and the calibration-pinned stages must not.
+        # The default client above covers the pinned and unlisted stages.
+        self._stage_clients: dict[tuple[str, bool], object] = {
+            (resolve_stage_model(self.config, None), False): self.llm_client
         }
         self.search_client = UnifiedSearchClient(self.config)
         logger.info("LSAR Pipeline initialized")
@@ -58,11 +63,12 @@ class LSARPipeline:
         """Return the LLM client for a pipeline stage (tier-aware)."""
         model = resolve_stage_model(self.config, stage)
         check_calibration_pin(stage, model)
-        if model not in self._stage_clients:
-            self._stage_clients[model] = create_llm_client(
+        key = (model, is_input_stage(stage))
+        if key not in self._stage_clients:
+            self._stage_clients[key] = create_llm_client(
                 self.config, stage=stage
             )
-        return self._stage_clients[model]
+        return self._stage_clients[key]
 
     def run(
         self,
@@ -81,6 +87,12 @@ class LSARPipeline:
 
         Returns:
             Tuple of (report_markdown, report_json).
+
+        Raises:
+            ScoringFailedError: No score exists for this review: Stage 4
+                returned a review that was cut off or had no weaknesses,
+                or Stage 5 could not score it. scoring_failed.json is
+                left in the output directory.
         """
         paper_id = generate_paper_id(pdf_path)
         if output_dir is None:
@@ -89,7 +101,7 @@ class LSARPipeline:
             output_dir.mkdir(parents=True, exist_ok=True)
 
         logger.info("=" * 60)
-        logger.info("LSAR Review Pipeline — %s", pdf_path.name)
+        logger.info("LSAR Review Pipeline - %s", pdf_path.name)
         logger.info("Paper ID: %s", paper_id)
         logger.info("Output: %s", output_dir)
         logger.info("=" * 60)
@@ -99,37 +111,50 @@ class LSARPipeline:
 
         reset_usage_log()
 
-        # Stage 1: Ingestion
-        logger.info("Stage 1: PDF Ingestion")
-        markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
+        # token_usage.json is written however the review ends: a call the
+        # provider answered was billed whether or not the review finished.
+        try:
+            # Each stage runs under metering_stage(<its llm.stage_models key>),
+            # so every row of token_usage.json says which stage made the call.
 
-        # Stage 2: Venue Classification
-        logger.info("Stage 2: Venue Classification")
-        venue_result = self._run_or_load_stage2(markdown_text, metadata, venue, output_dir, force)
+            # Stage 1: Ingestion
+            logger.info("Stage 1: PDF Ingestion")
+            with metering_stage("ingestion"):
+                markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
 
-        # Stage 3: Related Work
-        logger.info("Stage 3: Related Work Retrieval")
-        related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
+            # Stage 2: Venue Classification
+            logger.info("Stage 2: Venue Classification")
+            with metering_stage("venue_classification"):
+                venue_result = self._run_or_load_stage2(
+                    markdown_text, metadata, venue, output_dir, force
+                )
 
-        # Stage 4: Review Generation
-        logger.info("Stage 4: Review Generation")
-        review, review_md = self._run_or_load_stage4(
-            markdown_text, metadata, venue_result, related_work, output_dir, force
-        )
+            # Stage 3: Related Work
+            logger.info("Stage 3: Related Work Retrieval")
+            with metering_stage("related_work"):
+                related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
 
-        # Stage 5: Scoring
-        logger.info("Stage 5: Dimensional Scoring")
-        scores = self._run_or_load_stage5(
-            markdown_text, metadata, venue_result, review, output_dir, force
-        )
+            # Stage 4: Review Generation
+            logger.info("Stage 4: Review Generation")
+            with metering_stage("review"):
+                review, review_md = self._run_or_load_stage4(
+                    markdown_text, metadata, venue_result, related_work, output_dir, force
+                )
 
-        # Stage 6: Report Assembly
-        logger.info("Stage 6: Report Assembly")
-        report_md, report_json = self._run_stage6(
-            metadata, venue_result, related_work, review, scores, output_dir
-        )
+            # Stage 5: Scoring
+            logger.info("Stage 5: Dimensional Scoring")
+            with metering_stage("scoring"):
+                scores = self._run_or_load_stage5(
+                    markdown_text, metadata, venue_result, review, output_dir, force
+                )
 
-        self._write_review_cost(output_dir)
+            # Stage 6: Report Assembly
+            logger.info("Stage 6: Report Assembly")
+            report_md, report_json = self._run_stage6(
+                metadata, venue_result, related_work, review, scores, output_dir
+            )
+        finally:
+            self._write_review_cost(output_dir)
 
         logger.info("=" * 60)
         logger.info("Review complete!")
@@ -145,6 +170,12 @@ class LSARPipeline:
         gate can run up to 3 sampled reviews per cycle — and none of it
         was previously measured. Counts are raw; pricing is applied by
         the consumer so a rate change re-prices history.
+
+        ``calls`` holds one row per LLM call, in call order, with the UTC
+        time its answer arrived (``timestamp``), ``model``, ``stage`` and
+        its prompt, completion, cached-prompt and reasoning tokens, so a
+        host can price each call at the rate in force when it was made.
+        The top-level totals are kept for hosts that read only those.
         """
         try:
             import json as _json
@@ -162,20 +193,30 @@ class LSARPipeline:
                     c["cached_prompt_tokens"] for c in calls
                 ),
                 "by_model": {},
+                "by_stage": {},
+                # "empty" and "truncated" calls were refused by the J1
+                # guard but still billed, so they are in every total.
+                "by_outcome": {},
                 "calls": calls,
                 "note": (
                     "MEASURED provider usage for one LSAR review. Prompt and "
-                    "completion are separate because they price differently."
+                    "completion are separate because they price differently. "
+                    "Each row of 'calls' is one call; its 'timestamp' is the "
+                    "UTC time the answer arrived, for time-of-day pricing."
                 ),
             }
             for c in calls:
-                m = payload["by_model"].setdefault(
-                    c["model"], {"n_calls": 0, "prompt_tokens": 0,
-                                 "completion_tokens": 0}
-                )
-                m["n_calls"] += 1
-                m["prompt_tokens"] += c["prompt_tokens"]
-                m["completion_tokens"] += c["completion_tokens"]
+                for key, group in (("by_model", c["model"]),
+                                   ("by_stage", c.get("stage") or "unlabelled")):
+                    m = payload[key].setdefault(
+                        group, {"n_calls": 0, "prompt_tokens": 0,
+                                "completion_tokens": 0}
+                    )
+                    m["n_calls"] += 1
+                    m["prompt_tokens"] += c["prompt_tokens"]
+                    m["completion_tokens"] += c["completion_tokens"]
+                outcome = c.get("outcome", "ok")
+                payload["by_outcome"][outcome] = payload["by_outcome"].get(outcome, 0) + 1
             (output_dir / "token_usage.json").write_text(
                 _json.dumps(payload, indent=2), encoding="utf-8"
             )
@@ -282,16 +323,37 @@ class LSARPipeline:
             )
 
         from lsar.stage4_review_generation import run_stage4
+        from lsar.stage4_review_generation.reviewer import IncompleteReviewError
+        from lsar.stage5_scoring import ScoringFailedError
+        from lsar.utils.retry import TruncatedResponseError
 
-        return run_stage4(
-            markdown_text,
-            metadata,
-            venue,
-            related_work,
-            output_dir,
-            self.config,
-            self._stage_client("review"),
-        )
+        try:
+            return run_stage4(
+                markdown_text,
+                metadata,
+                venue,
+                related_work,
+                output_dir,
+                self.config,
+                self._stage_client("review"),
+            )
+        except (IncompleteReviewError, TruncatedResponseError) as e:
+            # J1's guards refuse a review that was cut off or has no
+            # weaknesses. There is then nothing to score -- the same
+            # outcome as a Stage 5 failure -- so a host sees the same
+            # ScoringFailedError and scoring_failed.json, not a
+            # different exception for each place a review can be lost.
+            reason = str(e) or type(e).__name__
+            logger.error(
+                "Stage 4 produced no usable review: %s. No score was produced; "
+                "this review cannot be used for a gate or a calibration.",
+                reason,
+            )
+            self._record_scoring_failure(output_dir, e, reason, None, stage="review")
+            raise ScoringFailedError(
+                f"Stage 4 produced no usable review ({reason}). No score was "
+                "produced, so this review is unusable for a gate or a calibration.",
+            ) from e
 
     def _run_or_load_stage5(
         self,
@@ -309,10 +371,10 @@ class LSARPipeline:
             logger.info("Stage 5: Loading cached outputs")
             return ReviewScores.from_dict(read_json(scores_path))
 
-        try:
-            from lsar.stage5_scoring import run_stage5
+        from lsar.stage5_scoring import ScoringFailedError, run_stage5
 
-            return run_stage5(
+        try:
+            scores = run_stage5(
                 markdown_text,
                 metadata,
                 venue,
@@ -322,15 +384,72 @@ class LSARPipeline:
                 self._stage_client("scoring"),
             )
         except Exception as e:
-            logger.error("Stage 5 failed: %s. Using default scores.", e)
-            from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
+            # This used to substitute a 5 on every dimension, calibrate it
+            # and carry on -- including when the J1 guard refused to score
+            # half a review -- so a failure came out as an ordinary report
+            # scoring 5.0, which a gate then used as a real sample. There
+            # is no score to report, so none is reported.
+            reason = str(e) or type(e).__name__
+            code = getattr(e, "code", None)
+            code = code if isinstance(code, str) else None  # e.g. HTTPError.code is an int
+            logger.error(
+                "Stage 5 failed: %s. No score was produced; this review cannot "
+                "be used for a gate or a calibration.",
+                reason,
+            )
+            self._record_scoring_failure(output_dir, e, reason, code)
+            raise ScoringFailedError(
+                f"Stage 5 scoring failed ({reason}). No score was produced, so "
+                "this review is unusable for a gate or a calibration; its text "
+                f"is in {output_dir / 'review.md'}.",
+                code=code,
+            ) from e
 
-            scorer = DimensionalScorer(self._stage_client("scoring"), self.config)
-            default_dims = scorer._default_scores()
-            from lsar.stage5_scoring.score_calibrator import ScoreCalibrator
+        # A failure marker from an earlier run of this directory no longer
+        # describes it.
+        try:
+            (output_dir / "scoring_failed.json").unlink(missing_ok=True)
+        except OSError:
+            pass
+        return scores
 
-            calibrator = ScoreCalibrator(self.config)
-            return calibrator.calibrate(default_dims, venue.venue)
+    @staticmethod
+    def _record_scoring_failure(
+        output_dir: Path,
+        exc: Exception,
+        reason: str,
+        code: Optional[str],
+        stage: str = "scoring",
+    ) -> None:
+        """Leave a record of the failure where scores.json would have been.
+
+        A scores.json from an earlier run of the same directory is
+        removed: it scores a different review, and a later cached run
+        would pair it with this one.
+        """
+        import json as _json
+        from datetime import datetime, timezone
+
+        stale = output_dir / "scores.json"
+        try:
+            if stale.exists():
+                stale.unlink()
+            (output_dir / "scoring_failed.json").write_text(
+                _json.dumps(
+                    {
+                        "failed": True,
+                        "stage": stage,
+                        "reason": reason,
+                        "error_type": type(exc).__name__,
+                        "code": code,
+                        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+        except OSError as write_error:  # the raise that follows matters more
+            logger.warning("Could not record the scoring failure: %s", write_error)
 
     def _run_stage6(
         self,
@@ -347,20 +466,57 @@ class LSARPipeline:
         return run_stage6(metadata, venue, related_work, review, scores, output_dir, self.config)
 
 
-def main() -> None:
-    """Entry point for the lsar console script."""
+def main(argv: Optional[list[str]] = None) -> None:
+    """Entry point for the lsar console script: ``lsar <paper.pdf> [--venue VENUE]``.
+
+    The arguments are parsed before anything else happens, so ``--help``
+    answers without a checkout or an API key.
+    """
+    import argparse
     import sys
 
-    if len(sys.argv) < 2:
-        print("Usage: lsar <paper.pdf> [--venue VENUE]")
+    parser = argparse.ArgumentParser(
+        prog="lsar",
+        description=(
+            "Review one paper with LSAR and print its overall score and "
+            "recommendation. Outputs go to outputs/<paper id>/ in the LSAR "
+            "checkout. For --config, --output-dir or --force, use "
+            "scripts/run_review.py in the checkout."
+        ),
+    )
+    parser.add_argument("pdf", type=Path, help="the paper to review (PDF)")
+    parser.add_argument(
+        "--venue",
+        default=None,
+        help="venue key such as EDM, JEDM, JLA or AERA_OPEN, or 'auto' to "
+        "detect it (default: auto)",
+    )
+    args = parser.parse_args(argv)
+    pdf_path = args.pdf
+    venue = args.venue
+
+    from lsar.stage4_review_generation.reviewer import IncompleteReviewError
+    from lsar.stage5_scoring import ScoringFailedError
+    from lsar.utils.retry import ProviderRequestError, TruncatedResponseError
+
+    # The console script is what a `pip install` user runs first, and its
+    # likeliest failures (no checkout found, no key, a refused key, a
+    # review that could not be scored or came back cut off) all carry a
+    # message that says what to do. Print that, not a traceback.
+    try:
+        pipeline = LSARPipeline()
+        _, report_json = pipeline.run(pdf_path, venue=venue)
+    except (
+        FileNotFoundError,
+        ValueError,
+        ProviderRequestError,
+        ScoringFailedError,
+        IncompleteReviewError,
+        TruncatedResponseError,
+    ) as exc:
+        print(f"lsar: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    pdf_path = Path(sys.argv[1])
-    venue = None
-    if "--venue" in sys.argv:
-        idx = sys.argv.index("--venue")
-        if idx + 1 < len(sys.argv):
-            venue = sys.argv[idx + 1]
-
-    pipeline = LSARPipeline()
-    pipeline.run(pdf_path, venue=venue)
+    scores = report_json.get("scores", {})
+    print(f"Overall score: {scores.get('overall_score', 'N/A')}")
+    print(f"Recommendation: {scores.get('recommendation', 'N/A')}")

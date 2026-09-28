@@ -17,6 +17,28 @@ from lsar.utils.logger import get_logger
 
 logger = get_logger("lsar.stage5.dimensional_scorer")
 
+
+class ScoringFailedError(RuntimeError):
+    """No score could be produced for this review.
+
+    This used to be answered with a score of 5 on every dimension
+    ("Default score (scoring failed)"), which the calibrator turned into
+    an overall 5.0, a recommendation and a report indistinguishable from
+    a real review. A gate then treated it as a real sample -- it could
+    join a median, trigger a paid revision cycle, or pass in an advisory
+    venue -- and run_stage5 wrote it to scores.json, where the
+    calibration scripts would have read it as an anchor score. A failed
+    scoring now produces no score at all.
+
+    ``code`` carries the provider's reason when there is one (e.g.
+    NO_CREDIT, from :class:`lsar.utils.retry.ProviderRequestError`).
+    """
+
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 DIMENSIONS = [
     (
         "Relevance",
@@ -163,14 +185,24 @@ Return a JSON object:
                     )
                 )
 
-            # Validate all 8 dimensions are present
-            scores = self._ensure_all_dimensions(scores)
-            logger.info("Dimensional scores: %s", {s.name: s.score for s in scores})
-            return scores
-
         except Exception as e:
             logger.error("Dimensional scoring failed: %s", e)
-            return self._default_scores()
+            code = getattr(e, "code", None)
+            raise ScoringFailedError(
+                f"the scoring model's answer could not be used: {e}",
+                code=code if isinstance(code, str) else None,
+            ) from e
+
+        # An answer with no dimension scores at all would otherwise be
+        # filled in below with a 5 for every dimension -- the same
+        # fabricated result as a failed call.
+        if not scores:
+            raise ScoringFailedError("the scoring model returned no dimension scores")
+
+        # Validate all 8 dimensions are present
+        scores = self._ensure_all_dimensions(scores)
+        logger.info("Dimensional scores: %s", {s.name: s.score for s in scores})
+        return scores
 
     def _ensure_all_dimensions(self, scores: list[DimensionalScore]) -> list[DimensionalScore]:
         """Ensure all 8 dimensions are present, filling missing ones."""
@@ -182,10 +214,3 @@ Return a JSON object:
                     DimensionalScore(name=name, score=5, justification="Score not generated")
                 )
         return scores
-
-    def _default_scores(self) -> list[DimensionalScore]:
-        """Return default mid-range scores when scoring fails."""
-        return [
-            DimensionalScore(name=name, score=5, justification="Default score (scoring failed)")
-            for name, _ in DIMENSIONS
-        ]

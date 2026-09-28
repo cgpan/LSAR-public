@@ -78,7 +78,7 @@ def run_stage3(
             )
         )
 
-    related_work = RelatedWork(scored_papers=scored_papers)
+    related_work = RelatedWork(scored_papers=scored_papers, summary_health=summarizer.health)
 
     # Save output
     write_json(output_dir / "related_works.json", related_work.to_dict())

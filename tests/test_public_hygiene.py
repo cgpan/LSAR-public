@@ -90,7 +90,10 @@ def test_env_example_holds_no_real_values() -> None:
     for line in assigned:
         _, _, value = line.partition("=")
         value = value.strip().strip('"').strip("'")
-        assert value in ("", "your-key-here"), f"non-placeholder value: {line}"
+        # Empty, not "your-key-here": .env is made by copying this file,
+        # and a placeholder left in an optional key is sent to that
+        # service as a credential on every query.
+        assert value == "", f"non-empty value: {line}"
 
 
 #: The four shapes the old scan missed. Values are fabricated -- repeated
