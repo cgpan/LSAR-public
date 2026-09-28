@@ -101,14 +101,23 @@ class RelatedWork:
     """Related work retrieval results from Stage 3."""
 
     scored_papers: list[ScoredPaper] = field(default_factory=list)
+    #: How Stage 3's summaries went (see Summarizer.health): requested,
+    #: summarized, failed, empty_answers, no_abstract, degraded. Empty
+    #: when unknown: a related_works.json written before it existed, or
+    #: a Stage 3 that failed outright.
+    summary_health: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {"scored_papers": [sp.to_dict() for sp in self.scored_papers]}
+        return {
+            "scored_papers": [sp.to_dict() for sp in self.scored_papers],
+            "summary_health": dict(self.summary_health),
+        }
 
     @classmethod
     def from_dict(cls, data: dict) -> RelatedWork:
         return cls(
-            scored_papers=[ScoredPaper.from_dict(sp) for sp in data.get("scored_papers", [])]
+            scored_papers=[ScoredPaper.from_dict(sp) for sp in data.get("scored_papers", [])],
+            summary_health=dict(data.get("summary_health") or {}),
         )
 
     def top_papers(self, k: int = 5) -> list[ScoredPaper]:

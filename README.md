@@ -205,7 +205,7 @@ Written to `outputs/{paper_id}/`:
 | `paper.md` | the PDF converted to Markdown |
 | `metadata.json` | title, authors, abstract as extracted |
 | `venue_classification.json` | detected venue and confidence |
-| `related_works.json` | retrieved papers with relevance scores |
+| `related_works.json` | retrieved papers with relevance scores, and `summary_health`: how many of the top papers got a real summary (`degraded` counts the failed and abstract-less ones) |
 | `review.md` / `review.json` | the structured review |
 | `scores.json` | per-dimension scores and overall recommendation |
 | `scoring_failed.json` | instead of `scores.json` when no score could be produced |
@@ -251,6 +251,14 @@ scored: `LSARPipeline.run` raises `ScoringFailedError`, and `scoring_failed.json
 sits where `scores.json` would be. A review that Stage 4 refuses, because it was
 cut off or has no weaknesses, ends the same way. A stored score whose dimensions all read
 "Default score (scoring failed)" is one of these and carries no information.
+
+**Related-work summaries mostly failed on DeepSeek (fixed in 0.4.1).** Stages 1-3
+ran with DeepSeek's thinking on, and the reasoning spent the summarizer's 512-token
+budget before it answered: in six gate reviews from August, 18 of 30 summary slots
+came back empty or cut off, and the review prompt got the error text in their place.
+Stages 1-3 now run with thinking off, the summarizer has 1024 tokens, and
+`related_works.json` and the report's `related_work.summary_health` say how many
+summaries were real. The review and scoring requests are unchanged.
 
 **I4: the AERA Open threshold moved from 7.3 to 6.6** once anchors were reviewed
 under a venue-appropriate template instead of the conference one. Any AERA Open

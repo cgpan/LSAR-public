@@ -165,10 +165,12 @@ def _guard_response(
     truncation a visible failure instead of a quiet high score.
     """
     if not (text or "").strip():
-        raise TruncatedResponseError(
+        err = TruncatedResponseError(
             f"empty response from {provider} model {model} "
             f"(stop_reason={stop_reason!r})"
         )
+        err.empty = True
+        raise err
     if stop_reason in _TRUNCATION_REASONS:
         raise TruncatedResponseError(
             f"{provider} model {model} hit the {max_tokens}-token cap and "

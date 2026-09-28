@@ -24,6 +24,13 @@ class Summarizer:
 
     def __init__(self, llm_client: LLMClient):
         self.llm_client = llm_client
+        #: Counts from the last summarize_top_papers call, recorded in
+        #: related_works.json and the report so a host can see how many
+        #: summaries the review actually had: requested, summarized,
+        #: failed (the call raised), empty_answers (of those, the provider
+        #: sent no text at all), no_abstract (nothing to summarize, no
+        #: call made) and degraded (requested - summarized).
+        self.health: dict[str, int] = {}
 
     def summarize_top_papers(
         self,
@@ -46,13 +53,24 @@ class Summarizer:
             Dict mapping paper title to summary string.
         """
         summaries: dict[str, str] = {}
+        health = {
+            "requested": 0, "summarized": 0, "failed": 0,
+            "empty_answers": 0, "no_abstract": 0,
+        }
 
         for paper, score in scored_papers[:top_k_detailed]:
+            health["requested"] += 1
             try:
                 if paper.abstract:
                     summary = self._generate_summary_from_abstract(paper, paper_context)
+                    if summary:
+                        health["summarized"] += 1
+                    else:
+                        health["failed"] += 1
+                        health["empty_answers"] += 1
                 else:
                     summary = f"[No abstract available for: {paper.title}]"
+                    health["no_abstract"] += 1
 
                 summaries[paper.title] = summary
                 logger.debug("Summarized: %s (%.1f score)", paper.title[:50], score)
@@ -60,8 +78,19 @@ class Summarizer:
             except Exception as e:
                 logger.error("Failed to summarize '%s': %s", paper.title[:50], e)
                 summaries[paper.title] = f"[Summary unavailable: {e}]"
+                health["failed"] += 1
+                if getattr(e, "empty", False):
+                    health["empty_answers"] += 1
 
+        health["degraded"] = health["requested"] - health["summarized"]
+        self.health = health
         logger.info("Generated %d paper summaries", len(summaries))
+        if health["failed"]:
+            logger.warning(
+                "%d of %d related-work summaries failed (%d empty answers); "
+                "the review prompt gets the error text in their place",
+                health["failed"], health["requested"], health["empty_answers"],
+            )
         return summaries
 
     def _generate_summary_from_abstract(

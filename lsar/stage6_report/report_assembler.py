@@ -419,6 +419,9 @@ class ReportAssembler:
             "related_work": {
                 "count": len(related_work.scored_papers),
                 "papers": [sp.to_dict() for sp in related_work.scored_papers],
+                # How many of the summaries the review saw were real;
+                # see Summarizer.health. {} when not recorded.
+                "summary_health": dict(related_work.summary_health),
             },
             "review": {
                 "paper_summary": review.paper_summary,

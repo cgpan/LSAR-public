@@ -34,6 +34,10 @@ class TruncatedResponseError(RuntimeError):
     #: @retry_api_call repeating the same request cannot help.
     retry_same_request: bool = True
 
+    #: True when the provider sent no answer text at all (as opposed to
+    #: an answer cut off part-way), so callers can count those apart.
+    empty: bool = False
+
 
 class ProviderRequestError(RuntimeError):
     """A provider refused a request in a way another attempt cannot change.
