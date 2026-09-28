@@ -106,47 +106,50 @@ class LSARPipeline:
 
         reset_usage_log()
 
-        # Each stage runs under metering_stage(<its llm.stage_models key>),
-        # so every row of token_usage.json says which stage made the call.
+        # token_usage.json is written however the review ends: a call the
+        # provider answered was billed whether or not the review finished.
+        try:
+            # Each stage runs under metering_stage(<its llm.stage_models key>),
+            # so every row of token_usage.json says which stage made the call.
 
-        # Stage 1: Ingestion
-        logger.info("Stage 1: PDF Ingestion")
-        with metering_stage("ingestion"):
-            markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
+            # Stage 1: Ingestion
+            logger.info("Stage 1: PDF Ingestion")
+            with metering_stage("ingestion"):
+                markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
 
-        # Stage 2: Venue Classification
-        logger.info("Stage 2: Venue Classification")
-        with metering_stage("venue_classification"):
-            venue_result = self._run_or_load_stage2(
-                markdown_text, metadata, venue, output_dir, force
+            # Stage 2: Venue Classification
+            logger.info("Stage 2: Venue Classification")
+            with metering_stage("venue_classification"):
+                venue_result = self._run_or_load_stage2(
+                    markdown_text, metadata, venue, output_dir, force
+                )
+
+            # Stage 3: Related Work
+            logger.info("Stage 3: Related Work Retrieval")
+            with metering_stage("related_work"):
+                related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
+
+            # Stage 4: Review Generation
+            logger.info("Stage 4: Review Generation")
+            with metering_stage("review"):
+                review, review_md = self._run_or_load_stage4(
+                    markdown_text, metadata, venue_result, related_work, output_dir, force
+                )
+
+            # Stage 5: Scoring
+            logger.info("Stage 5: Dimensional Scoring")
+            with metering_stage("scoring"):
+                scores = self._run_or_load_stage5(
+                    markdown_text, metadata, venue_result, review, output_dir, force
+                )
+
+            # Stage 6: Report Assembly
+            logger.info("Stage 6: Report Assembly")
+            report_md, report_json = self._run_stage6(
+                metadata, venue_result, related_work, review, scores, output_dir
             )
-
-        # Stage 3: Related Work
-        logger.info("Stage 3: Related Work Retrieval")
-        with metering_stage("related_work"):
-            related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
-
-        # Stage 4: Review Generation
-        logger.info("Stage 4: Review Generation")
-        with metering_stage("review"):
-            review, review_md = self._run_or_load_stage4(
-                markdown_text, metadata, venue_result, related_work, output_dir, force
-            )
-
-        # Stage 5: Scoring
-        logger.info("Stage 5: Dimensional Scoring")
-        with metering_stage("scoring"):
-            scores = self._run_or_load_stage5(
-                markdown_text, metadata, venue_result, review, output_dir, force
-            )
-
-        # Stage 6: Report Assembly
-        logger.info("Stage 6: Report Assembly")
-        report_md, report_json = self._run_stage6(
-            metadata, venue_result, related_work, review, scores, output_dir
-        )
-
-        self._write_review_cost(output_dir)
+        finally:
+            self._write_review_cost(output_dir)
 
         logger.info("=" * 60)
         logger.info("Review complete!")
@@ -186,6 +189,9 @@ class LSARPipeline:
                 ),
                 "by_model": {},
                 "by_stage": {},
+                # "empty" and "truncated" calls were refused by the J1
+                # guard but still billed, so they are in every total.
+                "by_outcome": {},
                 "calls": calls,
                 "note": (
                     "MEASURED provider usage for one LSAR review. Prompt and "
@@ -204,6 +210,8 @@ class LSARPipeline:
                     m["n_calls"] += 1
                     m["prompt_tokens"] += c["prompt_tokens"]
                     m["completion_tokens"] += c["completion_tokens"]
+                outcome = c.get("outcome", "ok")
+                payload["by_outcome"][outcome] = payload["by_outcome"].get(outcome, 0) + 1
             (output_dir / "token_usage.json").write_text(
                 _json.dumps(payload, indent=2), encoding="utf-8"
             )
@@ -337,7 +345,6 @@ class LSARPipeline:
                 reason,
             )
             self._record_scoring_failure(output_dir, e, reason, None, stage="review")
-            self._write_review_cost(output_dir)
             raise ScoringFailedError(
                 f"Stage 4 produced no usable review ({reason}). No score was "
                 "produced, so this review is unusable for a gate or a calibration.",
@@ -386,7 +393,6 @@ class LSARPipeline:
                 reason,
             )
             self._record_scoring_failure(output_dir, e, reason, code)
-            self._write_review_cost(output_dir)
             raise ScoringFailedError(
                 f"Stage 5 scoring failed ({reason}). No score was produced, so "
                 "this review is unusable for a gate or a calibration; its text "

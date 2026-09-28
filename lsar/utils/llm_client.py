@@ -75,13 +75,32 @@ def _int_field(obj, *names: str) -> int:
     return 0
 
 
-def _meter(response, model: str, provider: str, stage: Optional[str] = None) -> None:
+def _answer_outcome(text: str, stop_reason: object) -> str:
+    """How _guard_response will judge an answer: ok, empty or truncated."""
+    if not (text or "").strip():
+        return "empty"
+    if stop_reason in _TRUNCATION_REASONS:
+        return "truncated"
+    return "ok"
+
+
+def _meter(
+    response,
+    model: str,
+    provider: str,
+    stage: Optional[str] = None,
+    outcome: str = "ok",
+) -> None:
     """Record one call's usage. Never raises into the caller.
 
     Each row is one call, stamped with the UTC time its answer arrived
     and the pipeline stage that made it, so a host can price calls
     whose rate depends on the time of day (DeepSeek's off-peak hours)
     and see which stage spent what.
+
+    Clients meter BEFORE _guard_response: an answer the guard refuses
+    (empty, or cut off at the token cap) was still billed, so it is
+    counted, with ``outcome`` saying it was refused.
     """
     try:
         timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -110,6 +129,7 @@ def _meter(response, model: str, provider: str, stage: Optional[str] = None) -> 
             "completion_tokens": _int_field(usage, "completion_tokens", "output_tokens"),
             "cached_prompt_tokens": cached,
             "reasoning_tokens": reasoning,
+            "outcome": outcome,
         })
     except Exception:  # noqa: BLE001 - metering is never fatal
         pass
@@ -295,9 +315,9 @@ class AnthropicClient:
             _raise_if_final(exc, "Anthropic", self.model, "ANTHROPIC_API_KEY")
             raise
         text = response.content[0].text
-        _guard_response(text, getattr(response, "stop_reason", None),
-                        self.model, max_tokens, "Anthropic")
-        _meter(response, self.model, "anthropic")
+        stop = getattr(response, "stop_reason", None)
+        _meter(response, self.model, "anthropic", outcome=_answer_outcome(text, stop))
+        _guard_response(text, stop, self.model, max_tokens, "Anthropic")
         logger.debug("Anthropic response: %d chars", len(text))
         return text
 
@@ -393,9 +413,9 @@ class MiniMaxClient:
         # MiniMax may return thinking blocks; extract only text blocks
         text_parts = [block.text for block in response.content if block.type == "text"]
         text = "\n".join(text_parts)
-        _guard_response(text, getattr(response, "stop_reason", None),
-                        self.model, max_tokens, "MiniMax")
-        _meter(response, self.model, "minimax")
+        stop = getattr(response, "stop_reason", None)
+        _meter(response, self.model, "minimax", outcome=_answer_outcome(text, stop))
+        _guard_response(text, stop, self.model, max_tokens, "MiniMax")
         logger.debug("MiniMax response: %d chars", len(text))
         return text
 
@@ -509,8 +529,9 @@ class OpenAIClient:
         # a truncated one, with finish_reason never inspected.
         finish = getattr(choice, "finish_reason", None)
         text = choice.message.content or ""
+        _meter(response, self.model, "openai-compatible",
+               outcome=_answer_outcome(text, finish))
         _guard_response(text, finish, self.model, max_tokens, "OpenAI-compatible")
-        _meter(response, self.model, "openai-compatible")
         logger.debug("OpenAI response: %d chars (finish=%s)", len(text), finish)
         return text
 
