@@ -210,6 +210,7 @@ Written to `outputs/{paper_id}/`:
 | `scores.json` | per-dimension scores and overall recommendation |
 | `scoring_failed.json` | instead of `scores.json` when no score could be produced |
 | `LSAR_Review_Report.md` / `.json` | assembled report |
+| `token_usage.json` | one row per LLM call: `timestamp` (UTC, when the answer arrived), `model`, `stage`, prompt / completion / cached / reasoning tokens and `outcome`, plus totals by model, stage and outcome. Written however the review ends; answers refused as empty or cut off are counted, because they were billed |
 
 `outputs/` is gitignored. Reviewed papers and their extracted text stay on your
 machine — do not commit them, since the extraction is a copy of someone else's
