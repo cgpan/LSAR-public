@@ -27,6 +27,10 @@ logger = get_logger("lsar.llm_client")
 #: OpenAI-compatible ("length") and Anthropic-style ("max_tokens") APIs.
 _TRUNCATION_REASONS = {"length", "max_tokens", "MAX_TOKENS"}
 
+#: The most an input-stage call may ask for when it retries an empty
+#: answer with more room (see OpenAIClient.empty_answer_retry).
+_EMPTY_ANSWER_RETRY_CEILING = 8192
+
 # K1: measured token usage for the current review, collected here
 # because the clients are constructed deep inside the stage objects and
 # have no route to the run directory. LSARPipeline drains this after
@@ -455,6 +459,7 @@ class OpenAIClient:
         base_url: Optional[str] = None,
         api_key_env: str = "OPENAI_API_KEY",
         thinking: Optional[bool] = None,
+        empty_answer_retry: bool = False,
     ):
         """Initialize the OpenAI(-compatible) client.
 
@@ -469,6 +474,12 @@ class OpenAIClient:
                 the provider's default applies (DeepSeek thinks by
                 default); False sends ``thinking: disabled`` and True
                 ``enabled``. Only DeepSeek accepts the field.
+            empty_answer_retry: When an answer comes back EMPTY because
+                the token cap was reached (the budget went on reasoning),
+                ask once more with twice the room instead of letting the
+                retry decorator repeat the same request, which fails the
+                same way. For the input stages only: the review and
+                scoring stages keep their retries exactly as calibrated.
         """
         import openai
 
@@ -488,6 +499,7 @@ class OpenAIClient:
         self.model = model
         self.api_key_env = api_key_env
         self.thinking = thinking
+        self.empty_answer_retry = empty_answer_retry
         self.provider_label = "DeepSeek" if "deepseek" in (base_url or "") else "OpenAI"
         kwargs = {"api_key": self.api_key}
         if base_url:
@@ -530,6 +542,35 @@ class OpenAIClient:
             request["extra_body"] = {
                 "thinking": {"type": "enabled" if self.thinking else "disabled"}
             }
+        text, finish = self._complete(request)
+        if (
+            self.empty_answer_retry
+            and not text.strip()
+            and finish in _TRUNCATION_REASONS
+        ):
+            # The whole budget went before the answer began (reasoning,
+            # on DeepSeek). The same request would fail the same way, so
+            # ask once with more room, and if that fails too, stop.
+            max_tokens = min(max_tokens * 2, _EMPTY_ANSWER_RETRY_CEILING)
+            logger.warning(
+                "%s model %s answered nothing before its token cap "
+                "(finish_reason=%r); asking once more with max_tokens=%d",
+                self.provider_label, self.model, finish, max_tokens,
+            )
+            request["max_tokens"] = max_tokens
+            text, finish = self._complete(request)
+            try:
+                _guard_response(text, finish, self.model, max_tokens, "OpenAI-compatible")
+            except TruncatedResponseError as exc:
+                exc.retry_same_request = False
+                raise
+        else:
+            _guard_response(text, finish, self.model, max_tokens, "OpenAI-compatible")
+        logger.debug("OpenAI response: %d chars (finish=%s)", len(text), finish)
+        return text
+
+    def _complete(self, request: dict) -> tuple[str, object]:
+        """Send one request; meter it and return (text, finish_reason)."""
         try:
             response = self.client.chat.completions.create(**request)
         except Exception as exc:
@@ -542,9 +583,7 @@ class OpenAIClient:
         text = choice.message.content or ""
         _meter(response, self.model, "openai-compatible",
                outcome=_answer_outcome(text, finish))
-        _guard_response(text, finish, self.model, max_tokens, "OpenAI-compatible")
-        logger.debug("OpenAI response: %d chars (finish=%s)", len(text), finish)
-        return text
+        return text, finish
 
     def generate_json(
         self,
@@ -685,7 +724,7 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
         return AnthropicClient(model=model)
     elif provider == "openai":
         model = model or "gpt-4o"
-        return OpenAIClient(model=model)
+        return OpenAIClient(model=model, empty_answer_retry=is_input_stage(stage))
     elif provider == "minimax":
         model = model or "MiniMax-M2.7"
         base_url = llm_config.get("base_url")
@@ -699,9 +738,11 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
             model=model,
             base_url=base_url,
             api_key_env="DEEPSEEK_API_KEY",
-            # None keeps the review and scoring requests exactly as the
-            # calibration anchors were made (see INPUT_STAGES).
+            # None and False keep the review and scoring requests and
+            # retries exactly as the calibration anchors were made (see
+            # INPUT_STAGES).
             thinking=False if is_input_stage(stage) else None,
+            empty_answer_retry=is_input_stage(stage),
         )
     else:
         raise ValueError(

@@ -104,3 +104,67 @@ def test_an_input_stage_never_shares_the_pinned_client(tmp_path) -> None:
     assert ingestion is not review
     assert ingestion.thinking is False
     assert review.thinking is None
+
+
+def _answer(text: str, finish: str) -> SimpleNamespace:
+    choice = SimpleNamespace(finish_reason=finish, message=SimpleNamespace(content=text))
+    return SimpleNamespace(choices=[choice], usage=None)
+
+
+def _scripted(stage, *answers):
+    with patch.dict("os.environ", {"DEEPSEEK_API_KEY": _FAKE_KEY}):
+        client = create_llm_client(_CFG, stage=stage)
+    client.client = MagicMock()
+    client.client.chat.completions.create.side_effect = list(answers)
+    return client
+
+
+def _budgets(client) -> list[int]:
+    return [c.kwargs["max_tokens"] for c in client.client.chat.completions.create.call_args_list]
+
+
+class TestEmptyAnswerRetry:
+    """An empty answer with finish_reason 'length' means the budget went
+    before the answer began. @retry_api_call used to send the identical
+    request twice more, which fails the same way: three paid calls for
+    one "[Summary unavailable]"."""
+
+    @pytest.fixture(autouse=True)
+    def _no_backoff(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("time.sleep", lambda seconds: None)
+
+    def test_an_input_stage_asks_once_more_with_twice_the_room(self) -> None:
+        client = _scripted("related_work", _answer("", "length"), _answer("A summary.", "stop"))
+        assert client.generate("p", max_tokens=1024) == "A summary."
+        assert _budgets(client) == [1024, 2048]
+
+    def test_an_input_stage_stops_after_that_one_retry(self) -> None:
+        from lsar.utils.retry import TruncatedResponseError
+
+        empty = _answer("", "length")
+        client = _scripted("related_work", empty, empty, empty, empty, empty, empty)
+        with pytest.raises(TruncatedResponseError, match="empty response"):
+            client.generate("p", max_tokens=1024)
+        assert _budgets(client) == [1024, 2048]
+
+    def test_the_retry_budget_has_a_ceiling(self) -> None:
+        client = _scripted("ingestion", _answer("", "length"), _answer("{}", "stop"))
+        client.generate("p", max_tokens=6000)
+        assert _budgets(client) == [6000, 8192]
+
+    def test_an_empty_answer_that_was_not_capped_is_retried_as_before(self) -> None:
+        """No sign the budget ran out, so more room is not the fix; the
+        decorator's ordinary retry handles it."""
+        client = _scripted("related_work", _answer("", "stop"), _answer("A summary.", "stop"))
+        assert client.generate("p", max_tokens=1024) == "A summary."
+        assert _budgets(client) == [1024, 1024]
+
+    @pytest.mark.parametrize("stage", ["review", "scoring"])
+    def test_the_pinned_stages_keep_three_identical_attempts(self, stage: str) -> None:
+        from lsar.utils.retry import TruncatedResponseError
+
+        empty = _answer("", "length")
+        client = _scripted(stage, empty, empty, empty)
+        with pytest.raises(TruncatedResponseError):
+            client.generate("p", max_tokens=16384)
+        assert _budgets(client) == [16384] * 3

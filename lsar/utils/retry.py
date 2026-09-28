@@ -30,6 +30,10 @@ class TruncatedResponseError(RuntimeError):
     include it without llm_client importing anything new.
     """
 
+    #: False when the caller has already retried with more room, so
+    #: @retry_api_call repeating the same request cannot help.
+    retry_same_request: bool = True
+
 
 class ProviderRequestError(RuntimeError):
     """A provider refused a request in a way another attempt cannot change.
@@ -207,7 +211,11 @@ def retry_api_call(
     retryable = retryable_exceptions
 
     def _should_retry(exc: BaseException) -> bool:
-        return isinstance(exc, retryable) and not is_permanent_failure(exc)
+        return (
+            isinstance(exc, retryable)
+            and not is_permanent_failure(exc)
+            and getattr(exc, "retry_same_request", True)
+        )
 
     return retry(
         stop=stop_after_attempt(max_attempts),
