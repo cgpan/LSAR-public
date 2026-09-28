@@ -16,6 +16,12 @@ logger = get_logger("lsar.stage3.summarizer")
 class Summarizer:
     """Generates focused summaries of top related papers."""
 
+    #: Room for the longest summary the prompt asks for (400 words) with
+    #: margin. It was 512, which a 400-word answer does not fit (~530+
+    #: tokens): the summaries that did come back ran 312-333 words and
+    #: used 490-508 tokens, and longer ones were cut off at the cap.
+    MAX_TOKENS = 1024
+
     def __init__(self, llm_client: LLMClient):
         self.llm_client = llm_client
 
@@ -94,7 +100,7 @@ Write a focused summary (200-400 words) covering:
         summary = self.llm_client.generate(
             prompt=prompt,
             system_prompt="You are an expert academic summarizer. Be concise and accurate.",
-            max_tokens=512,
+            max_tokens=self.MAX_TOKENS,
             temperature=0.3,
         )
 
