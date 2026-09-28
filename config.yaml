@@ -18,6 +18,11 @@ llm:
   # exist. Stages 1-3 only assemble review INPUTS and are NOT
   # calibration-pinned, so retiering them is safe -- but calling a dead
   # id is not tiering, it is failing.
+  # On DeepSeek, stages 1-3 are sent with thinking disabled (DeepSeek
+  # thinks by default, and the reasoning spends the same max_tokens as
+  # the answer). review and scoring are sent as they always were, with
+  # the provider default, because the anchors were made that way. See
+  # INPUT_STAGES in lsar/utils/llm_client.py.
   stage_models:
     ingestion: "deepseek-flash"             # metadata extraction fallback
     venue_classification: "deepseek-flash"  # semantic venue match

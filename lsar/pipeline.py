@@ -26,6 +26,7 @@ from lsar.utils.file_io import (
 from lsar.utils.llm_client import (
     check_calibration_pin,
     create_llm_client,
+    is_input_stage,
     metering_stage,
     resolve_stage_model,
 )
@@ -47,10 +48,13 @@ class LSARPipeline:
         self.config = load_config(config_path)
         self.llm_client = create_llm_client(self.config)
         # Per-stage client cache for model tiering (llm.stage_models):
-        # keyed by resolved model string so stages sharing a model share
-        # one client. The default client above covers unlisted stages.
-        self._stage_clients: dict[str, object] = {
-            resolve_stage_model(self.config, None): self.llm_client
+        # keyed by (resolved model, is an input stage), so stages sharing
+        # a model share one client, but an input stage (1-3) never shares
+        # the review/scoring client: input stages send DeepSeek's
+        # thinking switch and the calibration-pinned stages must not.
+        # The default client above covers the pinned and unlisted stages.
+        self._stage_clients: dict[tuple[str, bool], object] = {
+            (resolve_stage_model(self.config, None), False): self.llm_client
         }
         self.search_client = UnifiedSearchClient(self.config)
         logger.info("LSAR Pipeline initialized")
@@ -59,11 +63,12 @@ class LSARPipeline:
         """Return the LLM client for a pipeline stage (tier-aware)."""
         model = resolve_stage_model(self.config, stage)
         check_calibration_pin(stage, model)
-        if model not in self._stage_clients:
-            self._stage_clients[model] = create_llm_client(
+        key = (model, is_input_stage(stage))
+        if key not in self._stage_clients:
+            self._stage_clients[key] = create_llm_client(
                 self.config, stage=stage
             )
-        return self._stage_clients[model]
+        return self._stage_clients[key]
 
     def run(
         self,

@@ -454,6 +454,7 @@ class OpenAIClient:
         model: str = "gpt-4o",
         base_url: Optional[str] = None,
         api_key_env: str = "OPENAI_API_KEY",
+        thinking: Optional[bool] = None,
     ):
         """Initialize the OpenAI(-compatible) client.
 
@@ -464,6 +465,10 @@ class OpenAIClient:
                 https://api.deepseek.com).
             api_key_env: Env var to read the key from (DEEPSEEK_API_KEY for
                 the deepseek provider).
+            thinking: DeepSeek's reasoning switch. None sends nothing, so
+                the provider's default applies (DeepSeek thinks by
+                default); False sends ``thinking: disabled`` and True
+                ``enabled``. Only DeepSeek accepts the field.
         """
         import openai
 
@@ -482,6 +487,7 @@ class OpenAIClient:
             )
         self.model = model
         self.api_key_env = api_key_env
+        self.thinking = thinking
         self.provider_label = "DeepSeek" if "deepseek" in (base_url or "") else "OpenAI"
         kwargs = {"api_key": self.api_key}
         if base_url:
@@ -514,13 +520,18 @@ class OpenAIClient:
             len(prompt),
         )
 
+        request = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        if self.thinking is not None:
+            request["extra_body"] = {
+                "thinking": {"type": "enabled" if self.thinking else "disabled"}
+            }
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                max_tokens=max_tokens,
-                temperature=temperature,
-            )
+            response = self.client.chat.completions.create(**request)
         except Exception as exc:
             _raise_if_final(exc, self.provider_label, self.model, self.api_key_env)
             raise
@@ -570,6 +581,21 @@ class OpenAIClient:
 # work) only assemble review INPUTS and may be tiered freely.
 CALIBRATION_PINNED_MODEL = "deepseek-v4-pro"
 CALIBRATION_PINNED_STAGES = ("review", "scoring")
+
+#: The stages that only assemble the review's inputs. On DeepSeek they
+#: run with thinking disabled: DeepSeek thinks by default, and its
+#: reasoning is spent from the same max_tokens as the answer, so the
+#: related-work summarizer's 512 tokens were often gone before it wrote
+#: a word (an empty answer with finish_reason 'length'). EDM-ARS's own
+#: agents have always sent the same switch. The pinned review and
+#: scoring stages are deliberately left on the provider default: every
+#: calibration anchor was reviewed and scored that way.
+INPUT_STAGES = ("ingestion", "venue_classification", "related_work")
+
+
+def is_input_stage(stage: Optional[str]) -> bool:
+    """True for the stages that only assemble the review's inputs."""
+    return stage in INPUT_STAGES
 
 #: Model ids the provider has stopped serving, mapped to the id that
 #: replaced them. The shipped config routed stages 1-3 to
@@ -670,7 +696,12 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
         model = model or "deepseek-v4-pro"
         base_url = llm_config.get("base_url") or "https://api.deepseek.com"
         return OpenAIClient(
-            model=model, base_url=base_url, api_key_env="DEEPSEEK_API_KEY"
+            model=model,
+            base_url=base_url,
+            api_key_env="DEEPSEEK_API_KEY",
+            # None keeps the review and scoring requests exactly as the
+            # calibration anchors were made (see INPUT_STAGES).
+            thinking=False if is_input_stage(stage) else None,
         )
     else:
         raise ValueError(
