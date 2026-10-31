@@ -6,6 +6,7 @@ re-running individual stages from cached intermediate outputs.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Optional
 
@@ -24,6 +25,7 @@ from lsar.utils.file_io import (
     read_markdown,
 )
 from lsar.utils.llm_client import (
+    CALIBRATION_PINNED_MODEL,
     check_calibration_pin,
     create_llm_client,
     resolve_stage_model,
@@ -33,6 +35,42 @@ from lsar.utils.logger import get_logger
 from lsar.utils.search_client import UnifiedSearchClient
 
 logger = get_logger("lsar.pipeline")
+
+
+def reviewer_record(config: dict) -> dict:
+    """Which models produced this review, and whether the threshold applies.
+
+    Pure, so the record can be tested without running six stages. A threshold
+    calibrated on one model's reviews is not valid for another model's, and the
+    brief requires the reviewer model ID in every scores file.
+    """
+    review_model = resolve_stage_model(config, "review")
+    scoring_model = resolve_stage_model(config, "scoring")
+    valid = (
+        review_model == CALIBRATION_PINNED_MODEL
+        and scoring_model == CALIBRATION_PINNED_MODEL
+    )
+    record = {
+        "review_model": review_model,
+        "scoring_model": scoring_model,
+        "review_provider": resolve_stage_provider(config, "review"),
+        "scoring_provider": resolve_stage_provider(config, "scoring"),
+        "calibration_pin": CALIBRATION_PINNED_MODEL,
+        "thresholds_valid": valid,
+    }
+    if not valid:
+        record["advisory"] = True
+        record["note"] = (
+            "The venue threshold was calibrated on "
+            + CALIBRATION_PINNED_MODEL
+            + "; this review used "
+            + review_model
+            + " / "
+            + scoring_model
+            + ". Scores are ADVISORY until the anchor corpora are re-reviewed "
+            "with the new model."
+        )
+    return record
 
 
 class LSARPipeline:
@@ -136,6 +174,16 @@ class LSARPipeline:
         report_md, report_json = self._run_stage6(
             metadata, venue_result, related_work, review, scores, output_dir
         )
+
+        # Record WHICH model produced this review and whether the venue's
+        # threshold still applies to it (brief section 5).
+        try:
+            report_json["reviewer"] = reviewer_record(self.config)
+            (Path(output_dir) / "LSAR_Review_Report.json").write_text(
+                json.dumps(report_json, indent=2, default=str), encoding="utf-8"
+            )
+        except Exception as exc:  # noqa: BLE001 - never lose the report
+            logger.warning("Could not record the reviewer model: %s", exc)
 
         self._write_review_cost(output_dir)
 

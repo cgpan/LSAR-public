@@ -79,3 +79,18 @@ is the point: routing review or scoring off \`deepseek-v4-pro\` invalidates ever
 threshold until the anchors are re-reviewed.
 
 Tests: \`tests/test_stage_provider.py\` (9). LSAR suite: 285 passed.
+
+## Update (2026-10-31, third commit): the reviewer model is recorded
+
+The brief requires the reviewer model ID in every scores file. \`reviewer_record(config)\`
+(pure, in \`lsar/pipeline.py\`) records the review and scoring models, their
+providers, the calibration pin, and \`thresholds_valid\` — false as soon as either
+stage runs off \`deepseek-v4-pro\`. When it is false the report also carries
+\`advisory: true\` and a note saying the scores are advisory until the anchors are
+re-reviewed.
+
+The report is rewritten to \`LSAR_Review_Report.json\` with that block, so the
+consumer (EDM-ARS's gate) and any audit of a score can see which model produced
+it without reading a log.
+
+Tests: \`tests/test_reviewer_record.py\` (5). Suite: 290 passed.
