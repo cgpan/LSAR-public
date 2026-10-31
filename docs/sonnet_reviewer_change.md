@@ -94,3 +94,31 @@ consumer (EDM-ARS's gate) and any audit of a score can see which model produced
 it without reading a log.
 
 Tests: \`tests/test_reviewer_record.py\` (5). Suite: 290 passed.
+
+## Update (2026-10-31, fourth commit): the methods-paper rubric
+
+Brief section 8: "The current MBR, JEBS and Psychometrika criteria are
+uncalibrated. Build a methods-paper rubric covering correctness of theory,
+identification, simulation design, neutrality of comparisons, practical guidance
+and reproducibility. Write a calibration plan that includes negative anchors and
+human ratings."
+
+\`venue_criteria/methods_paper_rubric.yaml\` is that rubric — six weighted
+dimensions, three anchor bands each, and a \`fail_if\` list per dimension (a
+theorem without a proof, an identification argument that never touches the
+estimand, a protocol edited after the first result, a comparison that omits the
+condition where the baseline wins, a recommendation that requires the truth, a
+simulation that cannot be re-run).
+
+It is deliberately **separate** from the eight generic dimensions: a methods
+paper is judged on whether the result is correct and the comparison is fair, not
+on whether it reads as an exciting applied finding.
+
+It declares itself \`status: uncalibrated\` and its plan \`status: not_started\`,
+and the plan refuses two things explicitly: reusing the DeepSeek-calibrated P25
+thresholds, and tuning EDM-ARS prompts against the rubric. It requires positive
+**and negative** anchors and at least two human raters with agreement reported,
+because an anchor set of accepted papers only cannot tell a good methods paper
+from a bad one that happened to be published.
+
+Tests: \`tests/test_methods_rubric.py\` (10). Suite: 300 passed.

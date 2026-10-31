@@ -1,0 +1,115 @@
+# Methods-paper rubric: correctness of theory, identification, simulation
+# design, neutrality of comparisons, practical guidance, reproducibility.
+#
+# Brief section 8: "The current MBR, JEBS and Psychometrika criteria are
+# uncalibrated. Build a methods-paper rubric covering ... and write a
+# calibration plan that includes negative anchors and human ratings."
+#
+# This rubric is the DIMENSIONS. It is deliberately separate from the eight
+# generic review dimensions in config.yaml: a methods paper is judged on
+# whether the result is CORRECT and whether the comparison is FAIR, not on
+# whether it reads as an exciting applied finding.
+#
+# It is NOT calibrated. Until anchors (positive AND negative) are reviewed and
+# human ratings collected, every score produced under it is advisory.
+
+rubric:
+  version: "0.1-draft"
+  status: uncalibrated
+  applies_to: [MBR, JEBS, PSYCHOMETRIKA, "Journal of Causal Inference", "Structural Equation Modeling"]
+  generic_dimensions_still_apply: true
+
+dimensions:
+  - name: Correctness of theory
+    weight: 1.5
+    question: >-
+      Is every formal claim true, and is there a proof a referee could check?
+    anchors:
+      - 1-2: "a theorem is stated with no proof, or the proof has a gap in the main step"
+      - 5-6: "the proof is complete but a regularity condition is left implicit and used"
+      - 9-10: "every result is proved, conditions are stated before they are used, and the edge cases are discussed"
+    fail_if:
+      - a result is called a theorem without a complete proof
+      - a condition appears only in the proof and never in the statement
+
+  - name: Identification
+    weight: 1.4
+    question: >-
+      Are the assumptions under which the estimand is identified stated, and is
+      each one discussed for the setting?
+    anchors:
+      - 1-2: "the estimator is presented with no identification argument"
+      - 5-6: "assumptions are listed but not connected to the estimand, and no failure mode is explored"
+      - 9-10: "each assumption is stated, interpreted in the applied setting, and its violation is examined"
+    fail_if:
+      - a causal claim is made without an identification argument
+      - individual- and cluster-level estimands are conflated
+
+  - name: Simulation design
+    weight: 1.3
+    question: >-
+      Does the simulation follow ADEMP, is the replication count derived from a
+      target Monte Carlo SE, and are seeds and MCSEs reported?
+    anchors:
+      - 1-2: "an ad-hoc grid with no stated aim, no MCSE and no seeds"
+      - 5-6: "ADEMP-shaped but the replication count is a round number and MCSEs are not reported"
+      - 9-10: "ADEMP complete, replications derived from a stated target MCSE, MCSEs and seeds reported, protocol frozen before results"
+    fail_if:
+      - the protocol changed after the first result without being reported as exploratory
+      - replications were chosen to make the results look stable
+
+  - name: Neutrality of comparison
+    weight: 1.3
+    question: >-
+      Are the methods compared under conditions each is designed for, with the
+      same tuning budget, and is the winner clearly not foreordained?
+    anchors:
+      - 1-2: "the new method is compared only under conditions favouring it"
+      - 5-6: "conditions are varied but tuning budgets differ across methods"
+      - 9-10: "conditions cover each method's home ground, tuning is identical by construction, and the analysis says where the new method should NOT win"
+    fail_if:
+      - the comparison omits the condition in which the baseline is expected to win
+      - the paper claims general superiority from a single favourable cell
+
+  - name: Practical guidance
+    weight: 1.0
+    question: >-
+      Can a practitioner decide, from this paper, which method to use for their
+      data?
+    anchors:
+      - 1-2: "no guidance beyond 'method A performed better'"
+      - 5-6: "guidance is stated but not tied to observable features of a dataset"
+      - 9-10: "a decision rule keyed to observable features (cluster size, ICC, weighting), with its evidence"
+    fail_if:
+      - the recommendation requires the truth, which the practitioner does not have
+
+  - name: Reproducibility
+    weight: 1.2
+    question: >-
+      Could a reader re-run this exactly: code, seeds, versions, protocol hash,
+      and the data provenance?
+    anchors:
+      - 1-2: "no code, seeds or versions"
+      - 5-6: "code and seeds, but the protocol was never frozen and package versions are absent"
+      - 9-10: "code, seeds, pinned versions, a frozen protocol digest, and a replication package that runs"
+    fail_if:
+      - the simulation cannot be re-run from the paper and its supplement
+
+calibration_plan:
+  status: not_started
+  requires:
+    - "positive anchors: published methods papers at each target venue (accepted)"
+    - "negative anchors: rejected or retracted methods papers, or deliberately flawed papers built for this purpose"
+    - "human ratings: at least two raters per anchor, with agreement reported"
+  steps:
+    - "collect 10 positive and 10 negative anchors per venue (or a shared set with venue-specific weights)"
+    - "have two raters score each anchor on the six dimensions, blind to source"
+    - "report inter-rater agreement (ICC) per dimension; abandon a dimension that does not agree"
+    - "run the LLM scorer on the same anchors, median of 3, and report score-vs-human agreement"
+    - "compute a threshold only if agreement is adequate; otherwise keep advisory"
+  must_report:
+    - within-paper test-retest SD per dimension, n stated
+    - the positive and negative anchor distributions, not just the threshold
+  do_not:
+    - tune EDM-ARS prompts against this rubric
+    - reuse the DeepSeek-calibrated P25 thresholds
