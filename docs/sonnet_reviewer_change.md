@@ -59,3 +59,23 @@ Every score produced under a non-pinned model is **advisory**. No threshold in
 
 ≈$0.35–0.40 per review-plus-score at $2/$10 per Mtok (~45k in / ~15k out);
 median-of-3 ≈$1 per paper; the 45-anchor re-anchor ≈$50 (≈$25 via Batches).
+
+
+## Update (2026-10-31, second commit): per-stage provider routing
+
+\`create_llm_client\` resolved a *model* per stage but the *provider* was global,
+so switching the review stage to Claude also switched ingestion, venue
+classification and related work — the cheap stages the brief says may stay on
+DeepSeek.
+
+\`resolve_stage_provider(config, stage)\` reads \`llm.stage_providers[<stage>]\` and
+falls back to \`llm.provider\`. The pipeline's per-stage client cache is now keyed
+by \`(provider, model)\` rather than model alone: two stages configured with the
+same model string on different providers were silently sharing one client.
+
+\`config.yaml\` documents the switch as a commented example and keeps the
+shipped behaviour unchanged. The calibration pin still warns, and its warning
+is the point: routing review or scoring off \`deepseek-v4-pro\` invalidates every
+threshold until the anchors are re-reviewed.
+
+Tests: \`tests/test_stage_provider.py\` (9). LSAR suite: 285 passed.

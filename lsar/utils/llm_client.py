@@ -560,6 +560,26 @@ def resolve_stage_model(config: dict, stage: Optional[str] = None) -> str:
     return str(llm_config.get("model", "") or "")
 
 
+def resolve_stage_provider(config: dict, stage: Optional[str] = None) -> str:
+    """Resolve the provider for a pipeline stage.
+
+    Resolution: llm.stage_providers[<stage>] if present, else llm.provider.
+
+    This exists so the reviewer can run on one family while the cheap stages
+    that assemble its inputs stay on another -- the reviewer-independence
+    change in docs/sonnet_reviewer_change.md. Per-stage MODEL overrides
+    already existed; per-stage PROVIDER did not, which meant switching the
+    review stage to Claude switched ingestion and search too.
+    """
+    llm_config = config.get("llm", {}) or {}
+    if stage:
+        stage_providers = llm_config.get("stage_providers", {}) or {}
+        override = stage_providers.get(stage)
+        if override:
+            return str(override)
+    return str(llm_config.get("provider", "anthropic"))
+
+
 def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
     """Factory function to create an LLM client from config.
 
@@ -582,7 +602,7 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
         ValueError: If the provider is not supported.
     """
     llm_config = config.get("llm", {})
-    provider = llm_config.get("provider", "anthropic")
+    provider = resolve_stage_provider(config, stage)
     model = resolve_stage_model(config, stage)
     check_calibration_pin(stage, model)
 
