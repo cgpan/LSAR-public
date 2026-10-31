@@ -1,0 +1,61 @@
+# Reviewer independence: LSAR on Claude Sonnet 5.5 (change note)
+
+**Status:** client compliance lands first; routing and recalibration follow.
+
+## Why
+
+The same model family wrote the paper and reviewed it (DeepSeek as Writer, as
+Critic, and as LSAR's reviewer). Scores run lenient under that condition, and
+every calibrated threshold in `calibration/anchors_edm.yaml` was computed from
+reviews generated and scored by `deepseek-v4-pro`.
+
+Changing the reviewer model invalidates those thresholds — LSAR's own README
+says so, and `check_calibration_pin` warns about it — so this is a separate,
+documented change that keeps the old thresholds in place and labels results
+advisory until the anchor corpora are re-reviewed.
+
+## What changed here (2026-10-31)
+
+`lsar/utils/llm_client.py`:
+
+* **No sampling temperature is sent to the current Anthropic generation.**
+  Sonnet 5.5 rejects a non-default temperature, and API version 2026-10-21
+  rejects the field outright, so `AnthropicClient.generate` omits
+  `temperature` for the `claude-sonnet-5` / `claude-opus-5` /
+  `claude-fable-5` / `claude-haiku-5` families and keeps sending it
+  elsewhere. `rejects_temperature(model)` is the predicate.
+* **A refusal is not a review.** `stop_reason == "refusal"` logs at ERROR and
+  returns empty text, which the reviewer's own health check already treats as
+  a broken review rather than a score.
+* **The answering model is recorded.** `last_response_model` carries
+  `response.model`; a server-side fallback logs a warning and the usage row is
+  priced against the model that actually answered, so a fallback cannot be
+  attributed to the configured model.
+* Truncation (`max_tokens`) and empty answers still raise
+  `TruncatedResponseError` (the J1 fix), checked after the refusal path.
+
+Tests: `tests/test_llm_client_compliance.py` (20 tests).
+
+## What is NOT done, and why
+
+1. **Routing review + scoring to Sonnet.** `create_llm_client` resolves a
+   *model* per stage but the *provider* is global (`llm.provider`). Keeping
+   ingestion / venue classification / related work on DeepSeek while the
+   review and scoring stages run on Anthropic needs per-stage provider
+   resolution — the next commit, and a small one.
+2. **Recalibration.** Re-score the settled anchors (EDM 15, AERA_OPEN 11,
+   JEDM 10, JLA 9) median-of-3 on Sonnet and recompute P25, keeping the old
+   thresholds beside the new. **Blocked:** the public mirror ships the anchor
+   scores but not the anchor PDFs.
+3. **Structured outputs.** The JSON path currently instructs the model and
+   parses; `output_config.format` is the better mechanism and is not used yet.
+
+## Until then
+
+Every score produced under a non-pinned model is **advisory**. No threshold in
+`calibration/` has been changed.
+
+## Cost (not yet spent)
+
+≈$0.35–0.40 per review-plus-score at $2/$10 per Mtok (~45k in / ~15k out);
+median-of-3 ≈$1 per paper; the 45-anchor re-anchor ≈$50 (≈$25 via Batches).

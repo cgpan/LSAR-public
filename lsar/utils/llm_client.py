@@ -189,6 +189,24 @@ def _extract_json(text: str) -> dict:
     raise json.JSONDecodeError("No valid JSON found in LLM response", text, 0)
 
 
+#: Models that reject a non-default sampling temperature. Anthropic's current
+#: generation (Sonnet 5.5 and siblings) refuses temperature, top_p and top_k;
+#: API version 2026-10-21 rejects the fields outright. Sending them is a hard
+#: error, not a warning, so the client must not send them at all.
+_TEMPERATURE_REJECTING = ("claude-sonnet-5", "claude-opus-5", "claude-fable-5",
+                          "claude-haiku-5")
+
+
+def rejects_temperature(model: str) -> bool:
+    """True when this model must not be sent a sampling temperature."""
+    name = (model or "").lower()
+    return any(name.startswith(prefix) for prefix in _TEMPERATURE_REJECTING)
+
+
+def _is_refusal(stop_reason: object) -> bool:
+    return isinstance(stop_reason, str) and stop_reason.lower() == "refusal"
+
+
 class AnthropicClient:
     """LLM client using Anthropic's Claude API."""
 
@@ -204,6 +222,9 @@ class AnthropicClient:
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
         self.model = model
         self.client = anthropic.Anthropic(api_key=self.api_key)
+        #: Set by generate(): the model that actually answered, which a
+        #: server-side fallback may not make the same as self.model.
+        self.last_response_model: str = model
         logger.info("Initialized AnthropicClient with model=%s", self.model)
 
     @retry_api_call()
@@ -219,9 +240,10 @@ class AnthropicClient:
         kwargs = {
             "model": self.model,
             "max_tokens": max_tokens,
-            "temperature": temperature,
             "messages": messages,
         }
+        if not rejects_temperature(self.model):
+            kwargs["temperature"] = temperature
         if system_prompt:
             kwargs["system"] = system_prompt
 
@@ -234,11 +256,35 @@ class AnthropicClient:
         )
 
         response = self.client.messages.create(**kwargs)
-        text = response.content[0].text
-        _guard_response(text, getattr(response, "stop_reason", None),
-                        self.model, max_tokens, "Anthropic")
-        _meter(response, self.model, "anthropic")
-        logger.debug("Anthropic response: %d chars", len(text))
+        text = "".join(
+            getattr(block, "text", "") or ""
+            for block in getattr(response, "content", []) or []
+            if getattr(block, "type", None) == "text"
+        )
+        stop_reason = getattr(response, "stop_reason", None)
+        # Server-side fallbacks can answer with a different model. Record it: a
+        # review produced by a model other than the configured one must not be
+        # priced, or attributed, as the configured one.
+        answered_by = getattr(response, "model", None) or self.model
+        self.last_response_model = answered_by
+        if answered_by != self.model:
+            logger.warning(
+                "Anthropic answered with model %r instead of the requested %r; "
+                "exclude this result from any model-specific calibration.",
+                answered_by,
+                self.model,
+            )
+        if _is_refusal(stop_reason):
+            logger.error(
+                "Anthropic refused the request (stop_reason='refusal', model=%s); "
+                "returning empty text so the caller cannot treat it as a review.",
+                answered_by,
+            )
+            _meter(response, answered_by, "anthropic")
+            return ""
+        _guard_response(text, stop_reason, self.model, max_tokens, "Anthropic")
+        _meter(response, answered_by, "anthropic")
+        logger.debug("Anthropic response: %d chars from %s", len(text), answered_by)
         return text
 
     def generate_json(
