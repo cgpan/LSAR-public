@@ -15,8 +15,8 @@ llm:
     ingestion: "deepseek-v4-flash"             # metadata extraction fallback
     venue_classification: "deepseek-v4-flash"  # semantic venue match
     related_work: "deepseek-v4-flash"          # queries + relevance + summaries
-    review: "deepseek-v4-pro"                  # PINNED (calibration)
-    scoring: "deepseek-v4-pro"                 # PINNED (calibration)
+    review: "claude-sonnet-5-5"                 # brief section 5: reviewer independence
+    scoring: "claude-sonnet-5-5"                # brief section 5: reviewer independence
   # Per-stage PROVIDER (2026-10-31). Added for reviewer independence: the
   # review and scoring stages can run on an Anthropic model while ingestion,
   # venue classification and related work stay on DeepSeek. Uncomment to
@@ -27,9 +27,9 @@ llm:
   # re-reviewed with the new model (the pin below warns about exactly this).
   # Until then treat every score as ADVISORY.
   #
-  # stage_providers:
-  #   review: "anthropic"
-  #   scoring: "anthropic"
+  stage_providers:
+    review: "anthropic"
+    scoring: "anthropic"
   # and, in stage_models above:
   #   review: "claude-sonnet-5-5"
   #   scoring: "claude-sonnet-5-5"

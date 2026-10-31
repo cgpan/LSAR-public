@@ -122,3 +122,51 @@ because an anchor set of accepted papers only cannot tell a good methods paper
 from a bad one that happened to be published.
 
 Tests: \`tests/test_methods_rubric.py\` (10). Suite: 300 passed.
+
+## 2026-10-31: the switch is ON, and here is what one anchor costs
+
+Brief section 5 requires the reviewer and the scorer to run on a different model
+family from the generator. EDM-ARS generates on DeepSeek; LSAR therefore reviews
+and scores on Claude. The code for this landed earlier (per-stage provider,
+refusal handling, answering-model record); today it was switched on:
+
+    llm:
+      stage_models:
+        review: "claude-sonnet-5-5"
+        scoring: "claude-sonnet-5-5"
+      stage_providers:
+        review: "anthropic"
+        scoring: "anthropic"
+
+**Every calibrated threshold in calibration/ is now invalid** and every score is
+ADVISORY until the anchors are re-reviewed under these conditions. That is the
+intended consequence, not an accident: a threshold is only meaningful against
+anchors reviewed by the same reviewer.
+
+### Measured cost of one anchor
+
+First anchor through the switched pipeline
+(JEDM/01 Generalizability and Transferability of Course Workload Models):
+
+| | |
+|---|---|
+| review + scoring calls | 2, on claude-sonnet-5-5 |
+| tokens | 24,628 prompt / 10,160 completion |
+| **cost** | **~$0.23** |
+| **wall clock** | **~5 minutes** |
+| overall score | 6.1 |
+| cheap stages | 9 calls on deepseek-v4-flash, unchanged |
+
+So the 30 anchors needed for JEDM + JLA + AERA_OPEN cost about **$7** and 2.5
+hours; all 80 cost about **$18** and 6.5 hours.
+
+### A gap this exposed
+
+    [WARNING] stage4.prompt_builder: No review template for venue JEDM;
+    falling back to edm_template.md
+
+JEDM (and, by inspection, the other journal venues) has no review template.
+Reviewing JEDM anchors through the EDM conference template measures the wrong
+thing: a methods journal expects depth over novelty, and the EDM template asks
+for neither. Re-anchoring JEDM before writing that template would bake the
+mismatch into a threshold. Templates first, then anchors.
