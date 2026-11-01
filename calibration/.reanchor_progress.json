@@ -95,6 +95,18 @@
   "score": 5.0,
   "venue": "JEBS"
  },
+ "JEBS/09_2025_Evaluating_Intersectional_Fairness_in_Algorithmic_Decision_Making_Using_Intersectional_Differential_Algor.pdf": {
+  "finished_at": "2026-11-01T02:20:43.974604+00:00",
+  "output_dir": "outputs/09_2025_evaluating_intersectional_fairness_in_algo_20261031_221505",
+  "score": 6.0,
+  "venue": "JEBS"
+ },
+ "JEBS/10_2026_A_Partial_Linear_Estimator_for_Small_Study_Regression_Discontinuity_Designs.pdf": {
+  "finished_at": "2026-11-01T02:25:59.169088+00:00",
+  "output_dir": "outputs/10_2026_a_partial_linear_estimator_for_small_study_20261031_222044",
+  "score": 5.7,
+  "venue": "JEBS"
+ },
  "JEDM/01_2026_Generalizability_and_Transferability_of_Course_Workload_Models_Across_Institutions.pdf": {
   "finished_at": "2026-11-01T00:36:35.055593+00:00",
   "output_dir": "outputs/01_2026_generalizability_and_transferability_of_co_20261031_203031",
@@ -155,6 +167,18 @@
   "score": 5.8,
   "venue": "JEDM"
  },
+ "JEM/01_2026_Parameter_Estimation_in_Comparative_Judgment_Under_Random_and_Adaptive_Scheduling_Schemes.pdf": {
+  "finished_at": "2026-11-01T02:30:35.758627+00:00",
+  "output_dir": "outputs/01_2026_parameter_estimation_in_comparative_judgme_20261031_222559",
+  "score": 6.6,
+  "venue": "JEM"
+ },
+ "JEM/02_2025_Finding_Words_Associated_with_DIF_Predicting_Differential_Item_Functioning_Using_LLMs_and_Explainable_AI.pdf": {
+  "finished_at": "2026-11-01T02:35:46.061406+00:00",
+  "output_dir": "outputs/02_2025_finding_words_associated_with_dif_predicti_20261031_223036",
+  "score": 6.5,
+  "venue": "JEM"
+ },
  "JLA/01_2026_A_GAI_Based_Chatbot_for_Scaffolding_Self_Regulated_Learning_Insights_from_a_Design_Based_Research_Approac.pdf": {
   "finished_at": "2026-11-01T01:37:19.185948+00:00",
   "output_dir": "outputs/01_2026_a_gai_based_chatbot_for_scaffolding_self_r_20261031_213208",
@@ -197,6 +221,24 @@
   "score": 6.0,
   "venue": "JLA"
  },
+ "JLA/08_2026_Human_Centred_Development_of_Indicators_for_Self_Service_Learning_Analytics_A_Transparency_through_Explor.pdf": {
+  "finished_at": "2026-11-01T02:19:07.492288+00:00",
+  "output_dir": "outputs/08_2026_human_centred_development_of_indicators_fo_20261031_221454",
+  "score": 5.9,
+  "venue": "JLA"
+ },
+ "JLA/09_2026_12_Heuristics_for_Learning_Analytics_in_Simulation_Based_Professional_Learning.pdf": {
+  "finished_at": "2026-11-01T02:24:59.551739+00:00",
+  "output_dir": "outputs/09_2026_12_heuristics_for_learning_analytics_in_si_20261031_221908",
+  "score": 5.5,
+  "venue": "JLA"
+ },
+ "JLA/10_2026_Beyond_Time_on_Task_A_Novel_Analytical_Framework_for_Assessing_Student_Workload_and_Its_Relationship_with.pdf": {
+  "finished_at": "2026-11-01T02:30:29.630949+00:00",
+  "output_dir": "outputs/10_2026_beyond_time_on_task_a_novel_analytical_fra_20261031_222500",
+  "score": 5.6,
+  "venue": "JLA"
+ },
  "MBR/01_2026_Mode_Matched_Inverse_Gamma_Priors_for_Variance_Components_in_Bayesian_Multilevel_Models.pdf": {
   "finished_at": "2026-11-01T01:44:40.880426+00:00",
   "output_dir": "outputs/01_2026_mode_matched_inverse_gamma_priors_for_vari_20261031_213940",
@@ -231,6 +273,24 @@
   "finished_at": "2026-11-01T02:10:06.208631+00:00",
   "output_dir": "outputs/07_2026_bayesian_multilevel_compositional_data_ana_20261031_220513",
   "score": 6.3,
+  "venue": "MBR"
+ },
+ "MBR/08_2026_On_the_Ratio_Between_Point_Polyserial_and_Polyserial_Correlations_for_Non_Normal_Bivariate_Distributions.pdf": {
+  "finished_at": "2026-11-01T02:20:12.077009+00:00",
+  "output_dir": "outputs/08_2026_on_the_ratio_between_point_polyserial_and__20261031_221508",
+  "score": 5.9,
+  "venue": "MBR"
+ },
+ "MBR/09_2025_Dynamics_Between_Asynchronously_Measured_Variables_A_Multilevel_Approach_to_Momentary_Affect_and_Morning_.pdf": {
+  "finished_at": "2026-11-01T02:26:19.067593+00:00",
+  "output_dir": "outputs/09_2025_dynamics_between_asynchronously_measured_v_20261031_222012",
+  "score": 5.9,
+  "venue": "MBR"
+ },
+ "MBR/10_2025_Empirical_Bayes_Priors_for_MCMC_Estimation_of_the_Multivariate_Social_Relations_Model.pdf": {
+  "finished_at": "2026-11-01T02:32:22.846954+00:00",
+  "output_dir": "outputs/10_2025_empirical_bayes_priors_for_mcmc_estimation_20261031_222619",
+  "score": 6.2,
   "venue": "MBR"
  }
 }

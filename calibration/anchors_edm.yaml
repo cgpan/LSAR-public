@@ -36,25 +36,25 @@ venues:
     reviewer: claude-sonnet-5-5
     weights_version: VENUE_WEIGHTS JEDM 2026-10-31
   JLA:
-    p25: 5.4
-    median: 6.1
-    n_anchors: 9
-    anchor_source: JLA OA recent issues (learning-analytics.info), fetched 2026-07-10;
-      jla_9743 excluded (editorial, failed section sanity)
+    p25: 5.425
+    median: 5.6
+    n_anchors: 10
     scores:
-    - 5.2
-    - 5.3
+    - 4.6
+    - 4.6
     - 5.4
     - 5.5
-    - 6.1
-    - 6.7
-    - 6.8
-    - 6.9
-    - 7.7
-    weights_version: VENUE_WEIGHTS JLA 2026-07-10 (Ethics 0.6, Relevance 1.2, Significance
-      1.2, Rigor 1.1)
-    note: P25 of published JLA papers under the journal AE persona + journal weights.
-      Single review per anchor; conference test-retest MAD 1.9 applies.
+    - 5.6
+    - 5.6
+    - 5.6
+    - 5.6
+    - 5.9
+    - 6.0
+    anchor_source: docs/journal_papers (owner-supplied corpus, 2026-10-31)
+    reason: owner-supplied journal anchor corpus (10 papers), claude-sonnet-5-5 reviewer,
+      journal template
+    reviewer: claude-sonnet-5-5
+    weights_version: VENUE_WEIGHTS JLA 2026-10-31
   AERA_OPEN:
     p25: 5.825
     median: 6.05
