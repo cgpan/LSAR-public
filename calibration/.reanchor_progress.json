@@ -179,6 +179,54 @@
   "score": 6.5,
   "venue": "JEM"
  },
+ "JEM/03_2025_Automated_Coding_of_Communications_in_Collaborative_ProblemSolving_Tasks_Using_ChatGPT.pdf": {
+  "finished_at": "2026-11-01T02:41:33.774780+00:00",
+  "output_dir": "outputs/03_2025_automated_coding_of_communications_in_coll_20261031_223546",
+  "score": 5.6,
+  "venue": "JEM"
+ },
+ "JEM/04_2024_A_OneParameter_Diagnostic_Classification_Model_with_Familiar_Measurement_Properties.pdf": {
+  "finished_at": "2026-11-01T02:46:52.290699+00:00",
+  "output_dir": "outputs/04_2024_a_oneparameter_diagnostic_classification_m_20261031_224134",
+  "score": 5.2,
+  "venue": "JEM"
+ },
+ "JEM/05_2025_Simultaneous_Detection_of_Cheaters_and_Compromised_Items_Using_a_Biclustering_Approach.pdf": {
+  "finished_at": "2026-11-01T02:52:30.359381+00:00",
+  "output_dir": "outputs/05_2025_simultaneous_detection_of_cheaters_and_com_20261031_224653",
+  "score": 5.7,
+  "venue": "JEM"
+ },
+ "JEM/06_2025_Vertical_Scaling_with_Moderated_Nonlinear_Factor_Analysis.pdf": {
+  "finished_at": "2026-11-01T02:58:30.467362+00:00",
+  "output_dir": "outputs/06_2025_vertical_scaling_with_moderated_nonlinear__20261031_225231",
+  "score": 5.7,
+  "venue": "JEM"
+ },
+ "JEM/07_2024_Differences_in_Time_Usage_as_a_Competing_Hypothesis_for_Observed_Group_Differences_in_Accuracy_with_an_Ap.pdf": {
+  "finished_at": "2026-11-01T03:03:47.489254+00:00",
+  "output_dir": "outputs/07_2024_differences_in_time_usage_as_a_competing_h_20261031_225831",
+  "score": 5.9,
+  "venue": "JEM"
+ },
+ "JEM/08_2025_A_Highly_Adaptive_Testing_Design_for_PISA.pdf": {
+  "finished_at": "2026-11-01T03:08:34.511646+00:00",
+  "output_dir": "outputs/08_2025_a_highly_adaptive_testing_design_for_pisa_20261031_230348",
+  "score": 6.7,
+  "venue": "JEM"
+ },
+ "JEM/09_2023_Controlling_the_Speededness_of_Assembled_Test_Forms_A_Generalization_to_the_ThreeParameter_Lognormal_Resp.pdf": {
+  "finished_at": "2026-11-01T03:14:02.139283+00:00",
+  "output_dir": "outputs/09_2023_controlling_the_speededness_of_assembled_t_20261031_230835",
+  "score": 5.7,
+  "venue": "JEM"
+ },
+ "JEM/10_2024_Modeling_the_Intraindividual_Relation_of_Ability_and_Speed_within_a_Test.pdf": {
+  "finished_at": "2026-11-01T03:18:50.684353+00:00",
+  "output_dir": "outputs/10_2024_modeling_the_intraindividual_relation_of_a_20261031_231402",
+  "score": 5.8,
+  "venue": "JEM"
+ },
  "JLA/01_2026_A_GAI_Based_Chatbot_for_Scaffolding_Self_Regulated_Learning_Insights_from_a_Design_Based_Research_Approac.pdf": {
   "finished_at": "2026-11-01T01:37:19.185948+00:00",
   "output_dir": "outputs/01_2026_a_gai_based_chatbot_for_scaffolding_self_r_20261031_213208",
@@ -239,6 +287,36 @@
   "score": 5.6,
   "venue": "JLA"
  },
+ "JREE/01_2026_Combining_Early_Grade_Assessments_to_Study_Literacy_Skills_Addressing_the_Variability_in_Tests_Taken_Acro.pdf": {
+  "finished_at": "2026-11-01T03:23:45.298953+00:00",
+  "output_dir": "outputs/01_2026_combining_early_grade_assessments_to_study_20261031_231851",
+  "score": 5.7,
+  "venue": "JREE"
+ },
+ "JREE/06_2026_The_Challenges_of_Scaling_up_Effective_Child_Rearing_Practices_Using_Technology_in_Developing_Settings_Ex.pdf": {
+  "finished_at": "2026-11-01T03:30:22.891935+00:00",
+  "output_dir": "outputs/06_2026_the_challenges_of_scaling_up_effective_chi_20261031_232406",
+  "score": 6.5,
+  "venue": "JREE"
+ },
+ "JREE/07_2026_Practice_Based_Teacher_Education_Pedagogies_Improve_Responsiveness_Evidence_from_a_Lab_Experiment.pdf": {
+  "finished_at": "2026-11-01T03:35:14.227508+00:00",
+  "output_dir": "outputs/07_2026_practice_based_teacher_education_pedagogie_20261031_233023",
+  "score": 6.7,
+  "venue": "JREE"
+ },
+ "JREE/08_2025_Implementation_Takes_Time_Reduction_of_Literacy_Problems_in_Schools_Implementing_an_Early_Literacy_Interv.pdf": {
+  "finished_at": "2026-11-01T03:40:57.962185+00:00",
+  "output_dir": "outputs/08_2025_implementation_takes_time_reduction_of_lit_20261031_233514",
+  "score": 6.1,
+  "venue": "JREE"
+ },
+ "JREE/10_2026_The_Decline_in_Teacher_Working_Conditions_During_and_After_the_COVID_Pandemic.pdf": {
+  "finished_at": "2026-11-01T03:51:17.904852+00:00",
+  "output_dir": "outputs/10_2026_the_decline_in_teacher_working_conditions__20261031_234103",
+  "score": 6.7,
+  "venue": "JREE"
+ },
  "MBR/01_2026_Mode_Matched_Inverse_Gamma_Priors_for_Variance_Components_in_Bayesian_Multilevel_Models.pdf": {
   "finished_at": "2026-11-01T01:44:40.880426+00:00",
   "output_dir": "outputs/01_2026_mode_matched_inverse_gamma_priors_for_vari_20261031_213940",
@@ -292,5 +370,41 @@
   "output_dir": "outputs/10_2025_empirical_bayes_priors_for_mcmc_estimation_20261031_222619",
   "score": 6.2,
   "venue": "MBR"
+ },
+ "Psychometrika/02_2026_A_Copula_Based_Joint_Model_for_Speed_and_Accuracy.pdf": {
+  "finished_at": "2026-11-01T02:42:59.808007+00:00",
+  "output_dir": "outputs/02_2026_a_copula_based_joint_model_for_speed_and_a_20261031_223731",
+  "score": 6.0,
+  "venue": "Psychometrika"
+ },
+ "Psychometrika/04_2026_Preference_or_Confidence_Untangling_Heterogeneity_in_Paired_Comparisons.pdf": {
+  "finished_at": "2026-11-01T02:48:36.710838+00:00",
+  "output_dir": "outputs/04_2026_preference_or_confidence_untangling_hetero_20261031_224328",
+  "score": 6.2,
+  "venue": "Psychometrika"
+ },
+ "Psychometrika/07_2026_A_Cumulative_Ordered_Spike_and_Slab_Prior_for_Adaptive_Dimension_Selection_in_Joint_Latent_Space_Models.pdf": {
+  "finished_at": "2026-11-01T02:55:41.661021+00:00",
+  "output_dir": "outputs/07_2026_a_cumulative_ordered_spike_and_slab_prior__20261031_224852",
+  "score": 6.1,
+  "venue": "Psychometrika"
+ },
+ "Psychometrika/08_2026_Real_Time_Monitoring_of_Item_Parameter_Drift_in_CD_CAT_via_Adaptive_CUSUM_Charts.pdf": {
+  "finished_at": "2026-11-01T03:00:22.972848+00:00",
+  "output_dir": "outputs/08_2026_real_time_monitoring_of_item_parameter_dri_20261031_225542",
+  "score": 5.6,
+  "venue": "Psychometrika"
+ },
+ "Psychometrika/09_2026_Factor_Indeterminacy_in_Simulation_and_Structural_Equation_Models.pdf": {
+  "finished_at": "2026-11-01T03:06:49.964777+00:00",
+  "output_dir": "outputs/09_2026_factor_indeterminacy_in_simulation_and_str_20261031_230023",
+  "score": 6.3,
+  "venue": "Psychometrika"
+ },
+ "Psychometrika/10_2026_Autoregressive_Latent_Trajectory_ALT_Models_An_Assessment_25_Years_Later.pdf": {
+  "finished_at": "2026-11-01T03:12:09.609120+00:00",
+  "output_dir": "outputs/10_2026_autoregressive_latent_trajectory_alt_model_20261031_230650",
+  "score": 5.8,
+  "venue": "Psychometrika"
  }
 }

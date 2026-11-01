@@ -75,3 +75,22 @@ venues:
       journal-specific template
     reviewer: claude-sonnet-5-5
     weights_version: VENUE_WEIGHTS AERA_OPEN 2026-10-31
+  JEM:
+    p25: 5.7
+    median: 5.75
+    n_anchors: 10
+    scores:
+    - 5.2
+    - 5.6
+    - 5.7
+    - 5.7
+    - 5.7
+    - 5.8
+    - 5.9
+    - 6.5
+    - 6.6
+    - 6.7
+    anchor_source: docs/journal_papers (owner-supplied corpus, 2026-10-31)
+    reason: owner corpus, sonnet reviewer, JEM template
+    reviewer: claude-sonnet-5-5
+    weights_version: VENUE_WEIGHTS JEM 2026-10-31

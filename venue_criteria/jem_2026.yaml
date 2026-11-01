@@ -30,7 +30,24 @@ journal_expectations:
 - Claims sized to evidence; overclaim is the primary rejection driver
 - Contribution must survive the 'so what' test for the journal's readership
 calibration:
-  calibrated: false
-  note: NO anchor corpus reviewed for this venue yet - scores are ADVISORY and must
-    not be compared to the EDM-conference calibrated threshold. See EDM-ARS backlog
-    C4.
+  calibrated: true
+  n_anchors: 10
+  p25: 5.7
+  median: 5.75
+  scores:
+  - 5.2
+  - 5.6
+  - 5.7
+  - 5.7
+  - 5.7
+  - 5.8
+  - 5.9
+  - 6.5
+  - 6.6
+  - 6.7
+  anchor_source: docs/journal_papers (owner-supplied corpus, 2026-10-31)
+  reviewer: claude-sonnet-5-5
+  weights_version: VENUE_WEIGHTS JEM 2026-10-31
+  canonical_source: calibration/anchors_edm.yaml -> venues.JEM
+  note: P25 of published anchor papers reviewed by claude-sonnet-5-5; recomputed owner
+    corpus, sonnet reviewer, JEM template
