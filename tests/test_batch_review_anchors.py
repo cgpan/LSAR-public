@@ -69,3 +69,15 @@ class TestScoreReading:
         module = _module()
         (tmp_path / "scores.json").write_text(json.dumps({"dimensions": {}}), encoding="utf-8")
         assert module.read_score(tmp_path) is None
+
+
+class TestVenueNames:
+    def test_the_corpus_folder_maps_to_the_configured_key(self) -> None:
+        module = _module()
+        assert module.configured_venue("AERA_Open") == "AERA_OPEN"
+
+    def test_other_venues_pass_through_unchanged(self) -> None:
+        module = _module()
+        assert module.configured_venue("JEDM") == "JEDM"
+        assert module.configured_venue("Psychometrika") == "Psychometrika"
+

@@ -30,6 +30,16 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "calibration" / "journal_anchor_manifest.csv"
 STATE = ROOT / "calibration" / ".reanchor_progress.json"
 PAPERS = ROOT / "docs" / "journal_papers"
+
+#: Manifest folder name -> configured venue key. The corpus uses
+#: AERA_Open; LSAR configures AERA_OPEN. The first batch run lost ten
+#: AERA anchors to this mismatch (they failed before any API call, so it
+#: cost time rather than money).
+VENUE_ALIAS = {"AERA_Open": "AERA_OPEN"}
+
+def configured_venue(name: str) -> str:
+    """The venue key LSAR actually knows, given a corpus folder name."""
+    return VENUE_ALIAS.get(name, name)
 OUTPUTS = ROOT / "outputs"
 
 
@@ -70,7 +80,8 @@ def read_score(output_dir: Path) -> float | None:
 def review_one(pdf: Path, venue: str, timeout_s: int) -> tuple[bool, str]:
     started = time.time()
     proc = subprocess.run(
-        [sys.executable, "scripts/run_review.py", str(pdf), "--venue", venue, "--force"],
+        [sys.executable, "scripts/run_review.py", str(pdf), "--venue",
+         configured_venue(venue), "--force"],
         cwd=ROOT,
         capture_output=True,
         text=True,
