@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import subprocess
 import sys
 import time
@@ -40,6 +41,8 @@ VENUE_ALIAS = {"AERA_Open": "AERA_OPEN"}
 def configured_venue(name: str) -> str:
     """The venue key LSAR actually knows, given a corpus folder name."""
     return VENUE_ALIAS.get(name, name)
+
+
 OUTPUTS = ROOT / "outputs"
 
 
@@ -50,8 +53,19 @@ def load_state() -> dict:
 
 
 def save_state(state: dict) -> None:
+    """Merge into whatever is on disk, then replace atomically.
+
+    Two batches can run at once (one per venue group), and either can be
+    killed and restarted, so a plain overwrite would drop another process's
+    finished anchors. Read-merge-write plus os.replace keeps the file always
+    parseable.
+    """
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    merged = load_state()
+    merged.update(state)
+    tmp = STATE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(merged, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, STATE)
 
 
 def newest_output_for(pdf: Path) -> Path | None:

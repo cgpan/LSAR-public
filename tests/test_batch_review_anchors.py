@@ -81,3 +81,18 @@ class TestVenueNames:
         assert module.configured_venue("JEDM") == "JEDM"
         assert module.configured_venue("Psychometrika") == "Psychometrika"
 
+
+
+class TestConcurrentSaves:
+    def test_saving_merges_rather_than_overwrites(self, driver) -> None:
+        # Two batches can write at once; a plain overwrite would lose the
+        # other process's finished anchors.
+        driver.save_state({"a.pdf": {"venue": "JEDM", "score": 6.0}})
+        driver.save_state({"b.pdf": {"venue": "AERA_OPEN", "score": 7.0}})
+        state = driver.load_state()
+        assert set(state) == {"a.pdf", "b.pdf"}
+
+    def test_a_second_save_updates_an_existing_entry(self, driver) -> None:
+        driver.save_state({"a.pdf": {"venue": "JEDM", "score": 6.0}})
+        driver.save_state({"a.pdf": {"venue": "JEDM", "score": 6.5}})
+        assert driver.load_state()["a.pdf"]["score"] == 6.5
