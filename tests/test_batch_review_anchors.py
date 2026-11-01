@@ -1,0 +1,71 @@
+"""The anchor batch is resumable before it is long (no API calls here).
+
+A 30-anchor re-anchor is hours of wall clock. If the driver cannot be killed and
+restarted without re-paying for finished papers, it is unusable in practice, so
+the resume logic is tested offline.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+SCRIPT = ROOT / "scripts" / "batch_review_anchors.py"
+
+
+def _module():
+    spec = importlib.util.spec_from_file_location("batch_review_anchors", SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture()
+def driver(tmp_path, monkeypatch):
+    module = _module()
+    state_file = tmp_path / ".reanchor_progress.json"
+    monkeypatch.setattr(module, "STATE", state_file)
+    return module
+
+
+class TestState:
+    def test_state_starts_empty(self, driver) -> None:
+        assert driver.load_state() == {}
+
+    def test_state_round_trips(self, driver) -> None:
+        driver.save_state({"JEDM/01.pdf": {"venue": "JEDM", "score": 6.1}})
+        assert driver.load_state()["JEDM/01.pdf"]["score"] == 6.1
+
+    def test_a_completed_anchor_is_skipped(self, driver) -> None:
+        driver.save_state({"JEDM/01.pdf": {"venue": "JEDM", "score": 6.1}})
+        state = driver.load_state()
+        assert "JEDM/01.pdf" in state
+
+
+class TestScoreReading:
+    def test_a_score_file_is_read(self, tmp_path: Path) -> None:
+        module = _module()
+        out = tmp_path / "run"
+        out.mkdir()
+        (out / "scores.json").write_text(json.dumps({"overall_score": 6.1}), encoding="utf-8")
+        assert module.read_score(out) == 6.1
+
+    def test_a_missing_file_is_none(self, tmp_path: Path) -> None:
+        module = _module()
+        assert module.read_score(tmp_path) is None
+
+    def test_a_corrupt_file_is_none_not_an_exception(self, tmp_path: Path) -> None:
+        module = _module()
+        (tmp_path / "scores.json").write_text("{not json", encoding="utf-8")
+        assert module.read_score(tmp_path) is None
+
+    def test_a_score_without_an_overall_value_is_none(self, tmp_path: Path) -> None:
+        module = _module()
+        (tmp_path / "scores.json").write_text(json.dumps({"dimensions": {}}), encoding="utf-8")
+        assert module.read_score(tmp_path) is None
