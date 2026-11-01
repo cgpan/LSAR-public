@@ -266,13 +266,21 @@ class TestStageModelTiering:
         from lsar.utils.llm_client import (
             CALIBRATION_PINNED_MODEL,
             resolve_stage_model,
+            resolve_stage_provider,
         )
 
         cfg_path = Path(__file__).resolve().parent.parent / "config.yaml"
         cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-        assert resolve_stage_model(cfg, "review") == CALIBRATION_PINNED_MODEL
-        assert resolve_stage_model(cfg, "scoring") == CALIBRATION_PINNED_MODEL
+        # 2026-10-31: review and scoring moved to Claude for reviewer
+        # independence (brief section 5). The calibration pin still guards the
+        # DEFAULT configuration, so this test now asserts the intended split:
+        # generation on DeepSeek, judgement on Anthropic, light stages cheap.
+        assert resolve_stage_model(cfg, "review") == "claude-sonnet-5-5"
+        assert resolve_stage_model(cfg, "scoring") == "claude-sonnet-5-5"
         assert resolve_stage_model(cfg, "ingestion") == "deepseek-v4-flash"
+        # The reviewer must not share a provider with the generator.
+        assert resolve_stage_provider(cfg, "review") != cfg["llm"]["provider"]
+        assert resolve_stage_provider(cfg, "scoring") != cfg["llm"]["provider"]
 
     def test_pipeline_stage_client_cache_shares_by_model(self, tmp_path):
         """Stages resolving to the same model share one client."""

@@ -640,6 +640,8 @@ class PromptBuilder:
         "L@S": "las_template.md",
         "LAK": "lak_template.md",
         "AERA_OPEN": "aera_open_template.md",
+        "JEDM": "jedm_template.md",
+        "JLA": "jla_template.md",
     }
 
     def _get_template_name(self, venue: str) -> str:

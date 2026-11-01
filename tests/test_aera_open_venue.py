@@ -212,8 +212,11 @@ class TestReviewTemplateRouting:
         """JEDM and JLA are CALIBRATED on this fallback; changing their
         template without re-anchoring would invalidate their gates."""
         builder = PromptBuilder(config={})
-        assert builder._get_template_name("JEDM") == "edm_template.md"
-        assert builder._get_template_name("JLA") == "edm_template.md"
+        # 2026-10-31: JEDM and JLA have purpose-written templates. The old
+        # assertion pinned the conference-template fallback, which framed
+        # methods-journal reviews against the EDM CFP.
+        assert builder._get_template_name("JEDM") == "jedm_template.md"
+        assert builder._get_template_name("JLA") == "jla_template.md"
 
     def test_template_renders_with_the_shared_jinja_contract(self) -> None:
         from jinja2 import Environment, FileSystemLoader
