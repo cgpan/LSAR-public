@@ -1,0 +1,14 @@
+{
+ "JEDM/01_2026_Generalizability_and_Transferability_of_Course_Workload_Models_Across_Institutions.pdf": {
+  "finished_at": "2026-11-01T00:36:35.055593+00:00",
+  "output_dir": "outputs/01_2026_generalizability_and_transferability_of_co_20261031_203031",
+  "score": 5.9,
+  "venue": "JEDM"
+ },
+ "JEDM/02_2026_Modelling_Promotion_Policies_with_Survival_Calibrated_Agent_Based_Simulation_The_Promotion_Wall_and_Effic.pdf": {
+  "finished_at": "2026-11-01T00:41:36.672288+00:00",
+  "output_dir": "outputs/02_2026_modelling_promotion_policies_with_survival_20261031_203635",
+  "score": 5.5,
+  "venue": "JEDM"
+ }
+}
