@@ -79,7 +79,8 @@ class TestVenueNames:
     def test_other_venues_pass_through_unchanged(self) -> None:
         module = _module()
         assert module.configured_venue("JEDM") == "JEDM"
-        assert module.configured_venue("Psychometrika") == "Psychometrika"
+        assert module.configured_venue("JEBS") == "JEBS"
+        assert module.configured_venue("JREE") == "JREE"
 
 
 

@@ -36,7 +36,7 @@ PAPERS = ROOT / "docs" / "journal_papers"
 #: AERA_Open; LSAR configures AERA_OPEN. The first batch run lost ten
 #: AERA anchors to this mismatch (they failed before any API call, so it
 #: cost time rather than money).
-VENUE_ALIAS = {"AERA_Open": "AERA_OPEN"}
+VENUE_ALIAS = {"AERA_Open": "AERA_OPEN", "Psychometrika": "PSYCHOMETRIKA"}
 
 def configured_venue(name: str) -> str:
     """The venue key LSAR actually knows, given a corpus folder name."""
