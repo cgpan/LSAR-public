@@ -19,7 +19,11 @@ class SanityChecker:
     MIN_WORD_COUNT = 2000
     MIN_SECTIONS = 3
     MIN_PAGES = 3
-    MAX_PAGES = 60  # journal manuscripts (APA double-spaced) run long; slide decks still exceed this
+    # 80, not 60: the owner-supplied journal corpus contains published methods
+    # papers of 64 and 72 pages (Psychometrika, MBR), which this check rejected
+    # as possible theses. A thesis is 150+; a slide deck is under 10 sections.
+    # The ceiling exists to reject non-papers, not long papers.
+    MAX_PAGES = 80
 
     def check(self, markdown_text: str, metadata: PaperMetadata) -> tuple[bool, str]:
         """Run all sanity checks on the document.
