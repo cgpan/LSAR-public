@@ -18,14 +18,26 @@ from __future__ import annotations
 
 import pytest
 
+import yaml
+from pathlib import Path
+
 from lsar.stage6_report.report_assembler import ReportAssembler
 
 
+ROOT = Path(__file__).resolve().parents[1]
+ANCHORS = yaml.safe_load(
+    (ROOT / "calibration" / "anchors_edm.yaml").read_text(encoding="utf-8")
+)
+
+def p25(venue: str) -> float:
+    """The venue threshold the corpus currently states."""
+    return float(ANCHORS["venues"][venue]["p25"])
+
 def test_a_score_above_p25_is_described_as_such() -> None:
     """The observed case: 5.4 at JEDM is above the published P25 of 5.15."""
-    text = ReportAssembler.calibration_context("JEDM", 5.4)
-    assert "P25 5.15" in text
-    assert "median 6.1" in text
+    text = ReportAssembler.calibration_context("JEDM", p25("JEDM") + 0.4)
+    assert f"P25 {p25("JEDM")}" in text
+    assert f"median {ANCHORS["venues"]["JEDM"]["median"]}" in text
     assert "at or above the 25th percentile" in text
 
 
@@ -36,12 +48,12 @@ def test_a_score_below_p25_is_not_flattered() -> None:
 
 
 def test_the_boundary_counts_as_meeting_it() -> None:
-    assert "at or above" in ReportAssembler.calibration_context("JEDM", 5.15)
+    assert "at or above" in ReportAssembler.calibration_context("JEDM", p25("JEDM"))
 
 
 @pytest.mark.parametrize(
     ("venue", "p25"),
-    [("EDM", "6.3"), ("JEDM", "5.15"), ("JLA", "5.4"), ("AERA_OPEN", "6.6")],
+    [("EDM", "6.3"), ("JEDM", "5.425"), ("JLA", "5.4"), ("AERA_OPEN", "5.825")],
 )
 def test_every_calibrated_venue_reports_its_own_threshold(
     venue: str, p25: str
@@ -68,7 +80,7 @@ def test_measurement_noise_is_always_stated() -> None:
 
 
 def test_the_report_warns_against_overreading_one_decimal() -> None:
-    text = ReportAssembler.calibration_context("JEDM", 5.4)
+    text = ReportAssembler.calibration_context("JEDM", p25("JEDM") + 0.4)
     assert "precise to one decimal" in text
 
 

@@ -1,4 +1,64 @@
 {
+ "AERA_Open/01_2025_Between_Transaction_and_Collaboration_Struggles_for_Coherence_Responsiveness_and_Mutuality_in_a_Fizzled_O.pdf": {
+  "finished_at": "2026-11-01T00:48:50.143538+00:00",
+  "output_dir": "outputs/01_2025_between_transaction_and_collaboration_stru_20261031_204331",
+  "score": 6.2,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/02_2025_A_Planet_Shaker_Educational_Impacts_of_USAIDs_Dismantling.pdf": {
+  "finished_at": "2026-11-01T00:53:15.831363+00:00",
+  "output_dir": "outputs/02_2025_a_planet_shaker_educational_impacts_of_usa_20261031_204850",
+  "score": 5.8,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/03_2025_De_Facto_Suspensions_Informal_Exclusionary_Discipline_Practices_in_Public_Preschool_and_Early_Elementary_.pdf": {
+  "finished_at": "2026-11-01T00:58:02.417226+00:00",
+  "output_dir": "outputs/03_2025_de_facto_suspensions_informal_exclusionary_20261031_205316",
+  "score": 6.7,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/04_2025_Development_and_Initial_Validation_of_the_Transformative_Justice_Scale_Assessing_Teachers_Capacity_for_Tr.pdf": {
+  "finished_at": "2026-11-01T01:03:51.950743+00:00",
+  "output_dir": "outputs/04_2025_development_and_initial_validation_of_the__20261031_205803",
+  "score": 5.4,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/05_2025_The_Conference_Room_Where_it_Happens_Explaining_Disproportional_Representation_in_Gifted_and_Talented_Edu.pdf": {
+  "finished_at": "2026-11-01T01:09:19.355289+00:00",
+  "output_dir": "outputs/05_2025_the_conference_room_where_it_happens_expla_20261031_210352",
+  "score": 6.5,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/06_2025_Educational_Equity_for_Street_Youth_Examining_Street_Schools_through_the_Lense_of_Rightful_Presence.pdf": {
+  "finished_at": "2026-11-01T01:14:48.892773+00:00",
+  "output_dir": "outputs/06_2025_educational_equity_for_street_youth_examin_20261031_210920",
+  "score": 6.2,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/07_2025_Teacher_Candidates_Perceptions_of_Mixed_Reality_Simulations_Variations_by_Task_Support_and_Mode_of_Delive.pdf": {
+  "finished_at": "2026-11-01T01:20:19.095877+00:00",
+  "output_dir": "outputs/07_2025_teacher_candidates_perceptions_of_mixed_re_20261031_211449",
+  "score": 5.9,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/08_2025_How_Academic_Preparation_Shapes_College_Students_Own_Success_and_the_Success_of_their_Peers_in_Corequisit.pdf": {
+  "finished_at": "2026-11-01T01:25:27.998249+00:00",
+  "output_dir": "outputs/08_2025_how_academic_preparation_shapes_college_st_20261031_212019",
+  "score": 5.6,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/09_2025_Benchmark_Modules_A_Better_Interim_Assessment_Evidence_From_Statewide_Use_of_Benchmark_Modules_in_Utah.pdf": {
+  "finished_at": "2026-11-01T01:30:11.407574+00:00",
+  "output_dir": "outputs/09_2025_benchmark_modules_a_better_interim_assessm_20261031_212528",
+  "score": 5.9,
+  "venue": "AERA_Open"
+ },
+ "AERA_Open/10_2025_Replicating_a_Middle_School_Belonging_Intervention_Evidence_from_a_Randomized_Trial_Within_a_New_School_D.pdf": {
+  "finished_at": "2026-11-01T01:35:27.920063+00:00",
+  "output_dir": "outputs/10_2025_replicating_a_middle_school_belonging_inte_20261031_213012",
+  "score": 6.3,
+  "venue": "AERA_Open"
+ },
  "JEDM/01_2026_Generalizability_and_Transferability_of_Course_Workload_Models_Across_Institutions.pdf": {
   "finished_at": "2026-11-01T00:36:35.055593+00:00",
   "output_dir": "outputs/01_2026_generalizability_and_transferability_of_co_20261031_203031",
@@ -10,5 +70,59 @@
   "output_dir": "outputs/02_2026_modelling_promotion_policies_with_survival_20261031_203635",
   "score": 5.5,
   "venue": "JEDM"
+ },
+ "JEDM/03_2026_Fairness_Implications_of_Unmodeled_Reading_Skills_in_Adaptive_Learning_Systems.pdf": {
+  "finished_at": "2026-11-01T00:46:26.673276+00:00",
+  "output_dir": "outputs/03_2026_fairness_implications_of_unmodeled_reading_20261031_204137",
+  "score": 6.0,
+  "venue": "JEDM"
+ },
+ "JEDM/04_2026_Human_AI_Collaboration_in_Inductive_Thematic_Analysis.pdf": {
+  "finished_at": "2026-11-01T00:52:10.476351+00:00",
+  "output_dir": "outputs/04_2026_human_ai_collaboration_in_inductive_themat_20261031_204627",
+  "score": 5.3,
+  "venue": "JEDM"
+ },
+ "JEDM/05_2026_Analyzing_Educational_Video_Transcripts_with_LLMs_Accuracy_Named_Entities_and_Interpretability.pdf": {
+  "finished_at": "2026-11-01T00:56:35.728074+00:00",
+  "output_dir": "outputs/05_2026_analyzing_educational_video_transcripts_wi_20261031_205211",
+  "score": 5.0,
+  "venue": "JEDM"
+ },
+ "JEDM/06_2026_Using_Bayesian_Knowledge_Tracing_to_Evaluate_Perceptual_Scaffolding_and_Desirable_Difficulties_in_a_Math_.pdf": {
+  "finished_at": "2026-11-01T01:01:04.336082+00:00",
+  "output_dir": "outputs/06_2026_using_bayesian_knowledge_tracing_to_evalua_20261031_205636",
+  "score": 6.1,
+  "venue": "JEDM"
+ },
+ "JEDM/07_2026_A_Comparative_Study_of_Knowledge_Component_Granularity_in_Intelligent_Language_Tutoring_Systems.pdf": {
+  "finished_at": "2026-11-01T01:10:28.357577+00:00",
+  "output_dir": "outputs/07_2026_a_comparative_study_of_knowledge_component_20261031_210105",
+  "score": 6.1,
+  "venue": "JEDM"
+ },
+ "JEDM/08_2026_Principled_Transformers_for_Predictive_Performance_in_Knowledge_Tracing.pdf": {
+  "finished_at": "2026-11-01T01:16:10.684294+00:00",
+  "output_dir": "outputs/08_2026_principled_transformers_for_predictive_per_20261031_211029",
+  "score": 6.2,
+  "venue": "JEDM"
+ },
+ "JEDM/09_2026_Leveraging_Interview_Informed_LLMs_to_Model_Survey_Responses_Comparative_Insights_from_AIGenerated_and_Hu.pdf": {
+  "finished_at": "2026-11-01T01:26:59.849370+00:00",
+  "output_dir": "outputs/09_2026_leveraging_interview_informed_llms_to_mode_20261031_212136",
+  "score": 5.4,
+  "venue": "JEDM"
+ },
+ "JEDM/10_2026_Data_Plus_Theory_Equals_Codebook_Leveraging_LLMs_for_Human_AI_Codebook_Development.pdf": {
+  "finished_at": "2026-11-01T01:32:07.828630+00:00",
+  "output_dir": "outputs/10_2026_data_plus_theory_equals_codebook_leveragin_20261031_212700",
+  "score": 5.8,
+  "venue": "JEDM"
+ },
+ "JLA/01_2026_A_GAI_Based_Chatbot_for_Scaffolding_Self_Regulated_Learning_Insights_from_a_Design_Based_Research_Approac.pdf": {
+  "finished_at": "2026-11-01T01:37:19.185948+00:00",
+  "output_dir": "outputs/01_2026_a_gai_based_chatbot_for_scaffolding_self_r_20261031_213208",
+  "score": 5.6,
+  "venue": "JLA"
  }
 }

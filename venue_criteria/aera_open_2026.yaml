@@ -31,18 +31,29 @@ journal_expectations:
 - Robustness/sensitivity analyses expected, not optional
 - Claims sized to evidence; overclaim is the primary rejection driver
 - Contribution must survive the 'so what' test for a policy-facing readership
-- Observational causal designs are welcome when identification assumptions are
-  stated, defended, and probed (VF2-01/VF2-02 are routing signals for this venue,
-  not penalties - Option C dual-target decision, 2026-08)
+- Observational causal designs are welcome when identification assumptions are stated,
+  defended, and probed (VF2-01/VF2-02 are routing signals for this venue, not penalties
+  - Option C dual-target decision, 2026-08)
 calibration:
   calibrated: true
-  n_anchors: 11
-  p25: 6.6
-  median: 7.0
+  n_anchors: 10
+  p25: 5.825
+  median: 6.05
+  scores:
+  - 5.4
+  - 5.6
+  - 5.8
+  - 5.9
+  - 5.9
+  - 6.2
+  - 6.2
+  - 6.3
+  - 6.5
+  - 6.7
+  anchor_source: docs/journal_papers (owner-supplied corpus, 2026-10-31)
+  reviewer: claude-sonnet-5-5
+  weights_version: VENUE_WEIGHTS AERA_OPEN 2026-10-31
   canonical_source: calibration/anchors_edm.yaml -> venues.AERA_OPEN
-  note: Anchored on 11 ERIC-sourced 2025 papers (Papers/anchors_aera_open/).
-    Authoritative values live in calibration/anchors_edm.yaml venues.AERA_OPEN -
-    this flag is a human-readable mirror, not the source of truth (prompt_builder
-    reads the anchor file directly). RE-ANCHORED 2026-08-07 under the purpose-
-    written aera_open_template.md; the 2026-07-11 P25 of 7.3 was produced under
-    the EDM-conference template fallback and is superseded.
+  note: P25 of published anchor papers reviewed by claude-sonnet-5-5; recomputed owner-supplied
+    journal anchor corpus (10 papers), claude-sonnet-5-5 reviewer, journal-specific
+    template

@@ -34,6 +34,8 @@ from calibration_reanchor_venue import (  # noqa: E402
     review_health_problem,
 )
 
+from batch_review_anchors import configured_venue  # noqa: E402
+
 STATE = ROOT / "calibration" / ".reanchor_progress.json"
 
 
@@ -42,7 +44,9 @@ def usable_scores(state: dict, venue: str) -> tuple[list[float], list[str]]:
     scores: list[float] = []
     rejected: list[str] = []
     for pdf, record in sorted(state.items()):
-        if str(record.get("venue")) != venue:
+        # State records the CORPUS folder name (AERA_Open); callers use the
+        # configured key (AERA_OPEN). Normalise both sides, or a venue looks empty.
+        if configured_venue(str(record.get("venue"))) != configured_venue(venue):
             continue
         run_dir = ROOT / str(record.get("output_dir") or "")
         problem = review_health_problem(run_dir) if run_dir.is_dir() else "no run dir"
