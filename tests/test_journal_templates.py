@@ -76,3 +76,34 @@ class TestTemplateContent:
     def test_journal_templates_state_the_word_range(self, name: str) -> None:
         text = (TEMPLATES / name).read_text(encoding="utf-8")
         assert "6,000-12,000 words" in text
+
+    @pytest.mark.parametrize(
+        "venue,name",
+        [
+            ("JEBS", "jebs_template.md"),
+            ("JEM", "jem_template.md"),
+            ("JREE", "jree_template.md"),
+            ("MBR", "mbr_template.md"),
+            ("PSYCHOMETRIKA", "psychometrika_template.md"),
+        ],
+    )
+    def test_the_remaining_journals_resolve_to_their_own_template(
+        self, builder: PromptBuilder, venue: str, name: str
+    ) -> None:
+        assert builder._get_template_name(venue) == name
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "jebs_template.md",
+            "jem_template.md",
+            "jree_template.md",
+            "mbr_template.md",
+            "psychometrika_template.md",
+        ],
+    )
+    def test_the_new_templates_are_complete(self, name: str) -> None:
+        text = (TEMPLATES / name).read_text(encoding="utf-8")
+        assert "Section 4 (Weaknesses)" in text
+        assert "{{ paper_text }}" in text
+        assert "{{ output_format }}" in text

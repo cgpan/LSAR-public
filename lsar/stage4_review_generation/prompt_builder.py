@@ -642,6 +642,12 @@ class PromptBuilder:
         "AERA_OPEN": "aera_open_template.md",
         "JEDM": "jedm_template.md",
         "JLA": "jla_template.md",
+        "JEBS": "jebs_template.md",
+        "JEM": "jem_template.md",
+        "JREE": "jree_template.md",
+        "MBR": "mbr_template.md",
+        "PSYCHOMETRIKA": "psychometrika_template.md",
+
     }
 
     def _get_template_name(self, venue: str) -> str:
