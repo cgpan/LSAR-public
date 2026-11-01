@@ -59,6 +59,42 @@
   "score": 6.3,
   "venue": "AERA_Open"
  },
+ "JEBS/02_2025_Estimating_the_Reliability_of_Skill_Transitions_in_Longitudinal_Diagnostic_Classification_Models.pdf": {
+  "finished_at": "2026-11-01T01:45:14.107713+00:00",
+  "output_dir": "outputs/02_2025_estimating_the_reliability_of_skill_transi_20261031_213942",
+  "score": 5.8,
+  "venue": "JEBS"
+ },
+ "JEBS/03_2026_Optimizing_the_Use_of_Simulation_Methods_in_Multilevel_Sample_Size_Calculations.pdf": {
+  "finished_at": "2026-11-01T01:50:55.776026+00:00",
+  "output_dir": "outputs/03_2026_optimizing_the_use_of_simulation_methods_i_20261031_214515",
+  "score": 5.7,
+  "venue": "JEBS"
+ },
+ "JEBS/04_2026_Inferring_Individual_Attributes_Using_Testlet_Based_Visual_Analogue_Scaling_and_Beta_Copula_Diagnostic_Cl.pdf": {
+  "finished_at": "2026-11-01T01:56:03.995021+00:00",
+  "output_dir": "outputs/04_2026_inferring_individual_attributes_using_test_20261031_215056",
+  "score": 6.1,
+  "venue": "JEBS"
+ },
+ "JEBS/05_2026_Sequential_Generalized_Kernel_Equating_Providing_Comparable_Scores_Across_Multiple_Test_Forms_With_Nonequ.pdf": {
+  "finished_at": "2026-11-01T02:00:53.291159+00:00",
+  "output_dir": "outputs/05_2026_sequential_generalized_kernel_equating_pro_20261031_215604",
+  "score": 5.3,
+  "venue": "JEBS"
+ },
+ "JEBS/07_2026_Smoothing_of_Bivariate_Test_Score_Distributions_Model_Selection_Targeting_Test_Score_Equating.pdf": {
+  "finished_at": "2026-11-01T02:05:31.450090+00:00",
+  "output_dir": "outputs/07_2026_smoothing_of_bivariate_test_score_distribu_20261031_220059",
+  "score": 5.6,
+  "venue": "JEBS"
+ },
+ "JEBS/08_2025_Fuzzy_Regression_Discontinuity_Designs_With_Multiple_Control_Groups_Under_One_Sided_Noncompliance_Evaluat.pdf": {
+  "finished_at": "2026-11-01T02:11:18.010458+00:00",
+  "output_dir": "outputs/08_2025_fuzzy_regression_discontinuity_designs_wit_20261031_220532",
+  "score": 5.0,
+  "venue": "JEBS"
+ },
  "JEDM/01_2026_Generalizability_and_Transferability_of_Course_Workload_Models_Across_Institutions.pdf": {
   "finished_at": "2026-11-01T00:36:35.055593+00:00",
   "output_dir": "outputs/01_2026_generalizability_and_transferability_of_co_20261031_203031",
@@ -124,5 +160,77 @@
   "output_dir": "outputs/01_2026_a_gai_based_chatbot_for_scaffolding_self_r_20261031_213208",
   "score": 5.6,
   "venue": "JLA"
+ },
+ "JLA/02_2026_Function_Art_Understanding_the_Artistic_Transformation_of_Mathematical_Functions_through_Learning_Analyti.pdf": {
+  "finished_at": "2026-11-01T01:43:03.693563+00:00",
+  "output_dir": "outputs/02_2026_function_art_understanding_the_artistic_tr_20261031_213719",
+  "score": 4.6,
+  "venue": "JLA"
+ },
+ "JLA/03_2026_Learning_Analytics_to_Uncover_Ethnic_Bias_in_Educational_Texts_An_Ensemble_Learning_Approach.pdf": {
+  "finished_at": "2026-11-01T01:48:57.015342+00:00",
+  "output_dir": "outputs/03_2026_learning_analytics_to_uncover_ethnic_bias__20261031_214304",
+  "score": 5.6,
+  "venue": "JLA"
+ },
+ "JLA/04_2026_Profiling_Pre_service_Teachers_Computational_Thinking_The_Role_of_Metacognition_and_Coding_Experience.pdf": {
+  "finished_at": "2026-11-01T01:55:37.026259+00:00",
+  "output_dir": "outputs/04_2026_profiling_pre_service_teachers_computation_20261031_214858",
+  "score": 4.6,
+  "venue": "JLA"
+ },
+ "JLA/05_2026_Assessing_21st_Century_Competencies_A_Two_Case_Study_on_Curriculum_Analytics_to_Inform_Continuous_Improve.pdf": {
+  "finished_at": "2026-11-01T02:00:56.971830+00:00",
+  "output_dir": "outputs/05_2026_assessing_21st_century_competencies_a_two__20261031_215537",
+  "score": 5.4,
+  "venue": "JLA"
+ },
+ "JLA/06_2026_Assessing_Patterns_of_Students_Attainment_of_Professional_Standards_in_Higher_Education.pdf": {
+  "finished_at": "2026-11-01T02:06:10.363552+00:00",
+  "output_dir": "outputs/06_2026_assessing_patterns_of_students_attainment__20261031_220057",
+  "score": 5.6,
+  "venue": "JLA"
+ },
+ "JLA/07_2026_Evaluating_21st_Century_Competencies_in_Postsecondary_Curricula_with_Large_Language_Models_Performance_Be.pdf": {
+  "finished_at": "2026-11-01T02:12:19.951560+00:00",
+  "output_dir": "outputs/07_2026_evaluating_21st_century_competencies_in_po_20261031_220611",
+  "score": 6.0,
+  "venue": "JLA"
+ },
+ "MBR/01_2026_Mode_Matched_Inverse_Gamma_Priors_for_Variance_Components_in_Bayesian_Multilevel_Models.pdf": {
+  "finished_at": "2026-11-01T01:44:40.880426+00:00",
+  "output_dir": "outputs/01_2026_mode_matched_inverse_gamma_priors_for_vari_20261031_213940",
+  "score": 5.0,
+  "venue": "MBR"
+ },
+ "MBR/02_2026_A_Unified_Framework_for_Jointly_modelling_Response_Times_and_Item_Position_Effects_in_Computer_Based_Lear.pdf": {
+  "finished_at": "2026-11-01T01:49:13.001766+00:00",
+  "output_dir": "outputs/02_2026_a_unified_framework_for_jointly_modelling__20261031_214442",
+  "score": 5.6,
+  "venue": "MBR"
+ },
+ "MBR/03_2025_Multilevel_Latent_Class_Analysis_State_of_the_Art_Methodologies_and_Their_Implementation_in_the_R_Package.pdf": {
+  "finished_at": "2026-11-01T01:54:08.867124+00:00",
+  "output_dir": "outputs/03_2025_multilevel_latent_class_analysis_state_of__20261031_214914",
+  "score": 6.2,
+  "venue": "MBR"
+ },
+ "MBR/05_2026_Sample_Size_Determination_for_Optimal_and_Sub_Optimal_Designs_in_Simplified_Parametric_Test_Norming.pdf": {
+  "finished_at": "2026-11-01T01:59:28.668689+00:00",
+  "output_dir": "outputs/05_2026_sample_size_determination_for_optimal_and__20261031_215419",
+  "score": 6.0,
+  "venue": "MBR"
+ },
+ "MBR/06_2026_Multilevel_Metamodels_Enhancing_Inference_Interpretability_and_Generalizability_in_Monte_Carlo_Simulation.pdf": {
+  "finished_at": "2026-11-01T02:05:11.893894+00:00",
+  "output_dir": "outputs/06_2026_multilevel_metamodels_enhancing_inference__20261031_215929",
+  "score": 6.0,
+  "venue": "MBR"
+ },
+ "MBR/07_2026_Bayesian_Multilevel_Compositional_Data_Analysis_with_the_R_Package_multilevelcoda.pdf": {
+  "finished_at": "2026-11-01T02:10:06.208631+00:00",
+  "output_dir": "outputs/07_2026_bayesian_multilevel_compositional_data_ana_20261031_220513",
+  "score": 6.3,
+  "venue": "MBR"
  }
 }

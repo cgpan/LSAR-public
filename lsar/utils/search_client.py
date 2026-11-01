@@ -16,6 +16,7 @@ import httpx
 from lsar.models import CandidatePaper
 from lsar.utils.logger import get_logger
 from lsar.utils.retry import retry_api_call
+from lsar.utils.api_keys import TavilyKeyPool, is_key_failure
 
 logger = get_logger("lsar.search_client")
 
@@ -140,7 +141,12 @@ class WebSearcher:
     def __init__(self, provider: str = "tavily", api_key: Optional[str] = None):
         self.provider = provider
         if provider == "tavily":
-            self.api_key = api_key or os.environ.get("TAVILY_API_KEY", "")
+            # Three keys ship in .env; one name meant only the last was visible.
+            self.pool = (
+                TavilyKeyPool.from_env() if not api_key
+                else TavilyKeyPool.from_env({"TAVILY_API_KEY": api_key})
+            )
+            self.api_key = self.pool.current() or ""
         else:
             self.api_key = api_key or os.environ.get("SERPAPI_API_KEY", "")
 
@@ -162,33 +168,58 @@ class WebSearcher:
             return []
 
     def _search_tavily(self, query: str, max_results: int) -> list[CandidatePaper]:
-        """Execute a search using the Tavily API."""
-        if not self.api_key:
-            logger.warning("No Tavily API key configured, skipping web search")
-            return []
+        """Search Tavily, rotating keys, then falling back to DeepSeek.
 
-        logger.debug("Tavily search: %s", query)
+        A dead key (401/402/403/429, or a quota body) retires its SLOT and the
+        next key is tried. When every slot is spent the search does not stop:
+        DeepSeek exposes the same capability on the key the project already
+        has, so related-work discovery degrades to another engine instead of
+        to nothing.
+        """
+        if not getattr(self, "pool", None):
+            logger.warning("No Tavily key configured; using DeepSeek search")
+            return self._search_deepseek(query, max_results)
+
         academic_query = f"academic paper {query}"
+        while True:
+            key = self.pool.current()
+            if key is None:
+                logger.warning(
+                    "Every Tavily key is spent; falling back to DeepSeek search"
+                )
+                return self._search_deepseek(query, max_results)
+            try:
+                with httpx.Client(timeout=30.0) as client:
+                    resp = client.post(
+                        "https://api.tavily.com/search",
+                        json={
+                            "api_key": key,
+                            "query": academic_query,
+                            "max_results": max_results,
+                            "search_depth": "advanced",
+                            "include_domains": [
+                                "arxiv.org",
+                                "semanticscholar.org",
+                                "dl.acm.org",
+                                "scholar.google.com",
+                                "link.springer.com",
+                            ],
+                        },
+                    )
+            except httpx.HTTPError as error:
+                logger.warning(
+                    "Tavily request failed (%s); trying the next key",
+                    type(error).__name__,
+                )
+                self.pool.mark_exhausted(f"transport: {type(error).__name__}")
+                continue
 
-        with httpx.Client(timeout=30.0) as client:
-            resp = client.post(
-                "https://api.tavily.com/search",
-                json={
-                    "api_key": self.api_key,
-                    "query": academic_query,
-                    "max_results": max_results,
-                    "search_depth": "advanced",
-                    "include_domains": [
-                        "arxiv.org",
-                        "semanticscholar.org",
-                        "dl.acm.org",
-                        "scholar.google.com",
-                        "link.springer.com",
-                    ],
-                },
-            )
+            if is_key_failure(resp.status_code, resp.text):
+                self.pool.mark_exhausted(f"HTTP {resp.status_code}")
+                continue
             resp.raise_for_status()
             data = resp.json()
+            break
 
         papers = []
         for result in data.get("results", []):
@@ -201,9 +232,67 @@ class WebSearcher:
                 )
             )
 
-        logger.info("Tavily returned %d results for: %s", len(papers), query[:60])
+        logger.info(
+            "Tavily (%s) returned %d results for: %s",
+            self.pool.current_name(),
+            len(papers),
+            query[:60],
+        )
         return papers
 
+    def _search_deepseek(self, query: str, max_results: int) -> list[CandidatePaper]:
+        """Search with DeepSeek (POST /v1/tools/search) when Tavily is spent.
+
+        Same bearer key as generation. The response shape mirrors Tavily's
+        closely enough that related-work scoring cannot tell the difference:
+        title, url, and a summary or content excerpt.
+        """
+        key = os.environ.get("DEEPSEEK_API_KEY", "")
+        base = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+        base = base.rstrip("/")
+        if base.endswith("/v1"):
+            base = base[:-3]
+        if not key:
+            logger.warning("No DeepSeek key either; web search unavailable")
+            return []
+
+        payload = {
+            "query": f"academic paper {query}",
+            "count": max(1, min(int(max_results), 50)),
+            "need_content": True,
+        }
+        try:
+            with httpx.Client(timeout=30.0) as client:
+                resp = client.post(
+                    f"{base}/v1/tools/search",
+                    headers={
+                        "Authorization": f"Bearer {key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                )
+            resp.raise_for_status()
+            data = resp.json()
+        except (httpx.HTTPError, ValueError) as error:
+            logger.warning(
+                "DeepSeek search failed (%s); skipping web search",
+                type(error).__name__,
+            )
+            return []
+
+        papers = []
+        for result in data.get("results", []):
+            text = result.get("summary") or result.get("content") or ""
+            papers.append(
+                CandidatePaper(
+                    title=result.get("title", ""),
+                    abstract=text[:500],
+                    url=result.get("url", ""),
+                    source="web:deepseek",
+                )
+            )
+        logger.info("DeepSeek returned %d results for: %s", len(papers), query[:60])
+        return papers
 
 def _title_similarity(a: str, b: str) -> float:
     """Compute fuzzy title similarity between two strings."""
