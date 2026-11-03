@@ -59,7 +59,14 @@ def run_stage4(
 
     # Save outputs
     write_markdown(output_dir / "review.md", review_markdown)
-    write_json(output_dir / "review.json", review_output.to_dict())
+    from lsar.utils.model_record import record_answer_model
+
+    # Phase 1f logging-only: record which model wrote the review (see
+    # lsar/utils/model_record.py). Nothing else in this artifact changes.
+    write_json(
+        output_dir / "review.json",
+        record_answer_model(review_output.to_dict(), llm_client),
+    )
 
     logger.info("Stage 4 complete: review generated (%d chars)", len(review_markdown))
     return review_output, review_markdown

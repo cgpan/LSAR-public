@@ -56,8 +56,14 @@ def run_stage5(
     calibrator = ScoreCalibrator(config)
     scores = calibrator.calibrate(dimensions, venue.venue)
 
-    # Save output
-    write_json(output_dir / "scores.json", scores.to_dict())
+    # Save output. Phase 1f logging-only: carry the answering model so the
+    # EDM-ARS score files no longer record answer_model: null.
+    from lsar.utils.model_record import record_answer_model
+
+    write_json(
+        output_dir / "scores.json",
+        record_answer_model(scores.to_dict(), llm_client),
+    )
 
     logger.info(
         "Stage 5 complete: overall score %.1f (%s)", scores.overall_score, scores.recommendation
