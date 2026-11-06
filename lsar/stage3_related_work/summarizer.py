@@ -91,10 +91,19 @@ Write a focused summary (200-400 words) covering:
 3. Key findings and contributions
 4. Relevance to the submitted paper"""
 
+        # The cap was 512 tokens, below the 200-400 words the prompt asks
+        # for. Every summary attempt hit it: of 1,042 attempts recorded in
+        # outputs/ up to 2026-11-06, 1,037 were cut off (616 partial, 421
+        # empty), so each was retried three times and the reviewer was shown
+        # "[Summary unavailable: ...hit the 512-token cap...]" for every top
+        # related paper. Phase 1j (WP7) moves this stage to claude-sonnet-5-5,
+        # whose adaptive thinking also counts against the cap. 2048 leaves
+        # room for both; the truncation guard (J1) still rejects any answer
+        # that reaches it.
         summary = self.llm_client.generate(
             prompt=prompt,
             system_prompt="You are an expert academic summarizer. Be concise and accurate.",
-            max_tokens=512,
+            max_tokens=2048,
             temperature=0.3,
         )
 

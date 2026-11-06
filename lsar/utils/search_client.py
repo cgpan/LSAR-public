@@ -168,26 +168,28 @@ class WebSearcher:
             return []
 
     def _search_tavily(self, query: str, max_results: int) -> list[CandidatePaper]:
-        """Search Tavily, rotating keys, then falling back to DeepSeek.
+        """Search Tavily, rotating keys; with no usable key, skip web search.
 
         A dead key (401/402/403/429, or a quota body) retires its SLOT and the
-        next key is tried. When every slot is spent the search does not stop:
-        DeepSeek exposes the same capability on the key the project already
-        has, so related-work discovery degrades to another engine instead of
-        to nothing.
+        next key is tried. When every slot is spent, web search returns
+        nothing and related work comes from Semantic Scholar and arXiv only.
+
+        Phase 1j WP7 removed the DeepSeek search fallback (DeepSeek's tools
+        search endpoint). It spent on the DeepSeek key outside every LSAR
+        ledger, and it put a second model provider into a pipeline that now
+        runs on one model. Its results also rarely mattered: candidates are
+        ranked by citation count, which web results do not carry.
         """
         if not getattr(self, "pool", None):
-            logger.warning("No Tavily key configured; using DeepSeek search")
-            return self._search_deepseek(query, max_results)
+            logger.warning("No Tavily key configured; skipping web search")
+            return []
 
         academic_query = f"academic paper {query}"
         while True:
             key = self.pool.current()
             if key is None:
-                logger.warning(
-                    "Every Tavily key is spent; falling back to DeepSeek search"
-                )
-                return self._search_deepseek(query, max_results)
+                logger.warning("Every Tavily key is spent; skipping web search")
+                return []
             try:
                 with httpx.Client(timeout=30.0) as client:
                     resp = client.post(
@@ -240,59 +242,6 @@ class WebSearcher:
         )
         return papers
 
-    def _search_deepseek(self, query: str, max_results: int) -> list[CandidatePaper]:
-        """Search with DeepSeek (POST /v1/tools/search) when Tavily is spent.
-
-        Same bearer key as generation. The response shape mirrors Tavily's
-        closely enough that related-work scoring cannot tell the difference:
-        title, url, and a summary or content excerpt.
-        """
-        key = os.environ.get("DEEPSEEK_API_KEY", "")
-        base = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
-        base = base.rstrip("/")
-        if base.endswith("/v1"):
-            base = base[:-3]
-        if not key:
-            logger.warning("No DeepSeek key either; web search unavailable")
-            return []
-
-        payload = {
-            "query": f"academic paper {query}",
-            "count": max(1, min(int(max_results), 50)),
-            "need_content": True,
-        }
-        try:
-            with httpx.Client(timeout=30.0) as client:
-                resp = client.post(
-                    f"{base}/v1/tools/search",
-                    headers={
-                        "Authorization": f"Bearer {key}",
-                        "Content-Type": "application/json",
-                    },
-                    json=payload,
-                )
-            resp.raise_for_status()
-            data = resp.json()
-        except (httpx.HTTPError, ValueError) as error:
-            logger.warning(
-                "DeepSeek search failed (%s); skipping web search",
-                type(error).__name__,
-            )
-            return []
-
-        papers = []
-        for result in data.get("results", []):
-            text = result.get("summary") or result.get("content") or ""
-            papers.append(
-                CandidatePaper(
-                    title=result.get("title", ""),
-                    abstract=text[:500],
-                    url=result.get("url", ""),
-                    source="web:deepseek",
-                )
-            )
-        logger.info("DeepSeek returned %d results for: %s", len(papers), query[:60])
-        return papers
 
 def _title_similarity(a: str, b: str) -> float:
     """Compute fuzzy title similarity between two strings."""

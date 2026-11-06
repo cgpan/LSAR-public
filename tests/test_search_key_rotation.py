@@ -1,9 +1,12 @@
-"""Search credentials rotate, and a spent key pool falls back to DeepSeek.
+"""Search credentials rotate, and a spent key pool calls no other engine.
 
 The .env file listed three Tavily keys under one name, so only the last was
-visible. Rotation makes them all usable; the DeepSeek fallback (POST
-/v1/tools/search) means an exhausted pool degrades the engine rather than
-silencing related-work search.
+visible. Rotation makes them all usable.
+
+Phase 1j WP7 removed the DeepSeek search fallback (POST /v1/tools/search): it
+spent on the DeepSeek key outside every LSAR ledger. An exhausted pool now
+means no web results, and the tests below hold that no request goes anywhere
+else when the pool is spent or empty.
 
 Nothing here touches the network: httpx is replaced by a fake client.
 """
@@ -113,24 +116,25 @@ class TestRotationInSearch:
         assert fake.calls[0][1]["api_key"] == "a"
         assert fake.calls[1][1]["api_key"] == "b"
 
-    def test_an_exhausted_pool_falls_back_to_deepseek(self, monkeypatch) -> None:
+    def test_an_exhausted_pool_returns_nothing_and_calls_no_other_engine(
+        self, monkeypatch
+    ) -> None:
         searcher = WebSearcher(provider="tavily", api_key="")
         searcher.pool = TavilyKeyPool.from_env({"TAVILY_API_KEY": "a"})
         fake = _FakeClient(
             [
                 _FakeResponse(401, "unauthorized"),
+                # Would be served to a fallback; nothing may ask for it.
                 _FakeResponse(200, {"results": [{"title": "D", "url": "u2", "summary": "s"}]}),
             ]
         )
         monkeypatch.setattr(httpx, "Client", lambda *a, **k: fake)
         monkeypatch.setenv("DEEPSEEK_API_KEY", "dk")
-        papers = searcher.search("learning analytics", 5)
-        assert [p.title for p in papers] == ["D"]
-        assert papers[0].source == "web:deepseek"
-        assert fake.calls[1][0].endswith("/v1/tools/search")
-        assert fake.calls[1][1]["need_content"] is True
+        assert searcher.search("learning analytics", 5) == []
+        assert len(fake.calls) == 1
+        assert fake.calls[0][0] == "https://api.tavily.com/search"
 
-    def test_no_keys_at_all_goes_straight_to_deepseek(self, monkeypatch) -> None:
+    def test_no_keys_at_all_makes_no_request(self, monkeypatch) -> None:
         searcher = WebSearcher(provider="tavily", api_key="")
         searcher.pool = TavilyKeyPool.from_env({})
         fake = _FakeClient(
@@ -138,11 +142,22 @@ class TestRotationInSearch:
         )
         monkeypatch.setattr(httpx, "Client", lambda *a, **k: fake)
         monkeypatch.setenv("DEEPSEEK_API_KEY", "dk")
-        assert [p.title for p in searcher.search("q", 3)] == ["D"]
-        assert len(fake.calls) == 1
+        assert searcher.search("q", 3) == []
+        assert fake.calls == []
 
     def test_no_keys_and_no_deepseek_key_returns_nothing(self, monkeypatch) -> None:
         searcher = WebSearcher(provider="tavily", api_key="")
         searcher.pool = TavilyKeyPool.from_env({})
         monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
         assert searcher.search("q", 3) == []
+
+    def test_the_deepseek_search_path_is_gone(self) -> None:
+        """Guard against the unmetered fallback coming back."""
+        import inspect
+
+        import lsar.utils.search_client as search_client
+
+        source = inspect.getsource(search_client)
+        assert not hasattr(WebSearcher, "_search_deepseek")
+        assert "/v1/tools/search" not in source
+        assert "DEEPSEEK_API_KEY" not in source

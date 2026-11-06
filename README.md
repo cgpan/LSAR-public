@@ -79,11 +79,16 @@ PDF ─► [1] Ingestion ─► [2] Venue ID ─► [3] Related Work ─► [4] 
         PDF→Markdown      classify        search+rank        generate      8 dimensions   MD+JSON+PDF
 ```
 
-**Model tiering.** Stages differ in how much reasoning they need, and cost
-follows. Ingestion, venue classification and related-work search default to a
-cheap tier; **review generation and scoring are pinned to the stronger tier
-because the calibration was measured with it** — changing those two invalidates
-the thresholds above, and `config.yaml` logs a warning if you do.
+**One model, every stage.** Since Phase 1j (2026-11-06) the shipped
+`config.yaml` runs ingestion, venue classification, related work, review and
+scoring on `claude-sonnet-5-5`, and the whole pipeline is **calibration-pinned**
+to it: stages 1–3 build what the reviewer reads, so a threshold measured with
+them on one model does not transfer to another. Routing any stage elsewhere
+still works (`llm.stage_models` / `llm.stage_providers`), but it logs a warning
+and the report marks the review advisory. So does any call in the review's own
+ledger (`token_usage.json`, which records the model that actually answered)
+that was not answered by the pinned model, and any venue whose threshold was
+computed on a different pipeline.
 
 ## Setup
 
@@ -100,11 +105,11 @@ At least one LLM provider is required:
 
 | Variable | Used for |
 |---|---|
-| `DEEPSEEK_API_KEY` | DeepSeek models (default provider in `config.yaml`) |
-| `ANTHROPIC_API_KEY` | Claude models |
+| `ANTHROPIC_API_KEY` | Claude models (every stage in the shipped `config.yaml`) |
+| `DEEPSEEK_API_KEY` | DeepSeek models (only if you route a stage there; advisory) |
 | `OPENAI_API_KEY` | GPT models |
 | `MINIMAX_API_KEY` | MiniMax models |
-| `TAVILY_API_KEY` | web search for related work (optional) |
+| `TAVILY_API_KEY` | web search for related work (optional; `_2` and `_3` rotate; with no usable key web search returns nothing) |
 | `SERPAPI_API_KEY` | alternative web search (optional) |
 | `SEMANTIC_SCHOLAR_API_KEY` | higher S2 rate limits (optional) |
 | `LSAR_CONTACT` | contact string sent when fetching from academic indexes (optional) |

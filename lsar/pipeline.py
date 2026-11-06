@@ -26,10 +26,16 @@ from lsar.utils.file_io import (
 )
 from lsar.utils.llm_client import (
     CALIBRATION_PINNED_MODEL,
+    CALIBRATION_PINNED_PROVIDER,
+    CALIBRATION_PINNED_STAGES,
+    PINNED_PIPELINE,
     check_calibration_pin,
     create_llm_client,
+    ledger_off_pin_calls,
+    off_pin_stages,
     resolve_stage_model,
     resolve_stage_provider,
+    set_meter_stage,
 )
 from lsar.utils.logger import get_logger
 from lsar.utils.search_client import UnifiedSearchClient
@@ -37,40 +43,115 @@ from lsar.utils.search_client import UnifiedSearchClient
 logger = get_logger("lsar.pipeline")
 
 
-def reviewer_record(config: dict) -> dict:
+def reviewer_record(
+    config: dict,
+    ledger_calls: Optional[list] = None,
+    venue: Optional[str] = None,
+    venue_calibration: Optional[dict] = None,
+) -> dict:
     """Which models produced this review, and whether the threshold applies.
 
     Pure, so the record can be tested without running six stages. A threshold
-    calibrated on one model's reviews is not valid for another model's, and the
+    calibrated on one pipeline's reviews is not valid for another's, and the
     brief requires the reviewer model ID in every scores file.
+
+    `thresholds_valid` is true only when all three hold:
+
+    * the configuration routes every stage to the pinned model and provider;
+    * this review's own ledger (`ledger_calls`, the rows written to
+      token_usage.json) is non-empty and every call in it was answered by the
+      pinned model -- the ledger records the model that actually answered,
+      so a server-side fallback cannot pass as the pinned model;
+    * the venue's calibration block says its anchors were reviewed on the
+      same pipeline (`pipeline: PINNED_PIPELINE`).
+
+    Otherwise the record carries `advisory: true` and every reason.
     """
-    review_model = resolve_stage_model(config, "review")
-    scoring_model = resolve_stage_model(config, "scoring")
-    valid = (
-        review_model == CALIBRATION_PINNED_MODEL
-        and scoring_model == CALIBRATION_PINNED_MODEL
-    )
-    record = {
-        "review_model": review_model,
-        "scoring_model": scoring_model,
+    off_config = off_pin_stages(config)
+    reasons: list[str] = []
+    if off_config:
+        reasons.append(
+            "configured off the pin: "
+            + ", ".join(
+                f"{stage}={entry['provider']}/{entry['model']}"
+                for stage, entry in off_config.items()
+            )
+        )
+    record: dict = {
+        "review_model": resolve_stage_model(config, "review"),
+        "scoring_model": resolve_stage_model(config, "scoring"),
         "review_provider": resolve_stage_provider(config, "review"),
         "scoring_provider": resolve_stage_provider(config, "scoring"),
+        "stage_models": {
+            stage: {
+                "provider": resolve_stage_provider(config, stage),
+                "model": resolve_stage_model(config, stage),
+            }
+            for stage in CALIBRATION_PINNED_STAGES
+        },
         "calibration_pin": CALIBRATION_PINNED_MODEL,
-        "thresholds_valid": valid,
+        "calibration_pin_provider": CALIBRATION_PINNED_PROVIDER,
+        "calibration_pin_stages": list(CALIBRATION_PINNED_STAGES),
+        "pipeline_on_pin": not off_config,
     }
-    if not valid:
+
+    if ledger_calls is None:
+        reasons.append("no ledger was checked")
+    else:
+        off_calls = ledger_off_pin_calls(ledger_calls)
+        record["ledger_calls"] = len(ledger_calls)
+        record["ledger_models"] = sorted(
+            {f"{c.get('provider')}/{c.get('model')}" for c in ledger_calls}
+        )
+        record["ledger_off_pin_calls"] = len(off_calls)
+        if not ledger_calls:
+            reasons.append("the ledger is empty, so no call proves the model")
+        elif off_calls:
+            reasons.append(
+                f"{len(off_calls)} of {len(ledger_calls)} ledger call(s) were "
+                "answered off the pin: "
+                + ", ".join(sorted({f"{c.get('provider')}/{c.get('model')}" for c in off_calls}))
+            )
+
+    threshold_pipeline = (venue_calibration or {}).get("pipeline")
+    record["venue"] = venue
+    record["threshold_pipeline"] = threshold_pipeline
+    if threshold_pipeline != PINNED_PIPELINE:
+        reasons.append(
+            f"the {venue or 'venue'} threshold was not computed on {PINNED_PIPELINE}"
+            + (f" (it records {threshold_pipeline})" if threshold_pipeline else "")
+        )
+
+    record["thresholds_valid"] = not reasons
+    if reasons:
         record["advisory"] = True
+        record["advisory_reasons"] = reasons
         record["note"] = (
-            "The venue threshold was calibrated on "
-            + CALIBRATION_PINNED_MODEL
-            + "; this review used "
-            + review_model
-            + " / "
-            + scoring_model
-            + ". Scores are ADVISORY until the anchor corpora are re-reviewed "
-            "with the new model."
+            "Scores are ADVISORY: " + "; ".join(reasons) + "."
         )
     return record
+
+
+def venue_calibration_block(config: dict, venue: Optional[str]) -> dict:
+    """The `calibration` block of a venue's criteria file, or {}.
+
+    Uses the criteria file the config's `venues` block names, the same file
+    stage 2 loads. Never raises: an unreadable file means "no calibration",
+    which can only make a review advisory, never valid.
+    """
+    if not venue:
+        return {}
+    try:
+        from lsar.utils.file_io import get_project_root, read_yaml
+
+        for entry in config.get("venues") or []:
+            if isinstance(entry, dict) and str(entry.get("name", "")).upper() == venue.upper():
+                path = get_project_root() / str(entry.get("criteria_file", ""))
+                block = (read_yaml(path) or {}).get("calibration") or {}
+                return block if isinstance(block, dict) else {}
+    except Exception as exc:  # noqa: BLE001 - advisory fallback
+        logger.warning("Could not read the calibration block for %s: %s", venue, exc)
+    return {}
 
 
 class LSARPipeline:
@@ -97,10 +178,15 @@ class LSARPipeline:
         logger.info("LSAR Pipeline initialized")
 
     def _stage_client(self, stage: str):
-        """Return the LLM client for a pipeline stage (tier-aware)."""
+        """Return the LLM client for a pipeline stage, and label its ledger rows.
+
+        Stages run one after another and each fetches its client just before
+        it starts, so the ledger rows that follow belong to this stage.
+        """
         model = resolve_stage_model(self.config, stage)
         provider = resolve_stage_provider(self.config, stage)
-        check_calibration_pin(stage, model)
+        check_calibration_pin(stage, model, provider)
+        set_meter_stage(stage)
         # Keyed by provider AND model: two stages configured with the same
         # model name on different providers are different clients.
         key = (provider, model)
@@ -145,47 +231,62 @@ class LSARPipeline:
 
         reset_usage_log()
 
-        # Stage 1: Ingestion
-        logger.info("Stage 1: PDF Ingestion")
-        markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
-
-        # Stage 2: Venue Classification
-        logger.info("Stage 2: Venue Classification")
-        venue_result = self._run_or_load_stage2(markdown_text, metadata, venue, output_dir, force)
-
-        # Stage 3: Related Work
-        logger.info("Stage 3: Related Work Retrieval")
-        related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
-
-        # Stage 4: Review Generation
-        logger.info("Stage 4: Review Generation")
-        review, review_md = self._run_or_load_stage4(
-            markdown_text, metadata, venue_result, related_work, output_dir, force
-        )
-
-        # Stage 5: Scoring
-        logger.info("Stage 5: Dimensional Scoring")
-        scores = self._run_or_load_stage5(
-            markdown_text, metadata, venue_result, review, output_dir, force
-        )
-
-        # Stage 6: Report Assembly
-        logger.info("Stage 6: Report Assembly")
-        report_md, report_json = self._run_stage6(
-            metadata, venue_result, related_work, review, scores, output_dir
-        )
-
-        # Record WHICH model produced this review and whether the venue's
-        # threshold still applies to it (brief section 5).
+        # The ledger is written whether or not the stages finish: a review
+        # that dies in stage 4 has already been billed for stages 1-3, and an
+        # unwritten ledger is spend nobody can see.
+        completed = False
         try:
-            report_json["reviewer"] = reviewer_record(self.config)
+            # Stage 1: Ingestion
+            logger.info("Stage 1: PDF Ingestion")
+            markdown_text, metadata = self._run_or_load_stage1(pdf_path, output_dir, force)
+
+            # Stage 2: Venue Classification
+            logger.info("Stage 2: Venue Classification")
+            venue_result = self._run_or_load_stage2(
+                markdown_text, metadata, venue, output_dir, force
+            )
+
+            # Stage 3: Related Work
+            logger.info("Stage 3: Related Work Retrieval")
+            related_work = self._run_or_load_stage3(markdown_text, metadata, output_dir, force)
+
+            # Stage 4: Review Generation
+            logger.info("Stage 4: Review Generation")
+            review, review_md = self._run_or_load_stage4(
+                markdown_text, metadata, venue_result, related_work, output_dir, force
+            )
+
+            # Stage 5: Scoring
+            logger.info("Stage 5: Dimensional Scoring")
+            scores = self._run_or_load_stage5(
+                markdown_text, metadata, venue_result, review, output_dir, force
+            )
+
+            # Stage 6: Report Assembly (no model call)
+            logger.info("Stage 6: Report Assembly")
+            set_meter_stage("report")
+            report_md, report_json = self._run_stage6(
+                metadata, venue_result, related_work, review, scores, output_dir
+            )
+            completed = True
+        finally:
+            ledger_calls = self._write_review_cost(output_dir, completed=completed)
+
+        # Record WHICH model produced this review, checked against its own
+        # ledger, and whether the venue's threshold applies to it (brief
+        # section 5; Phase 1j WP7).
+        try:
+            report_json["reviewer"] = reviewer_record(
+                self.config,
+                ledger_calls=ledger_calls,
+                venue=venue_result.venue,
+                venue_calibration=venue_calibration_block(self.config, venue_result.venue),
+            )
             (Path(output_dir) / "LSAR_Review_Report.json").write_text(
                 json.dumps(report_json, indent=2, default=str), encoding="utf-8"
             )
         except Exception as exc:  # noqa: BLE001 - never lose the report
             logger.warning("Could not record the reviewer model: %s", exc)
-
-        self._write_review_cost(output_dir)
 
         logger.info("=" * 60)
         logger.info("Review complete!")
@@ -194,14 +295,21 @@ class LSARPipeline:
 
         return report_md, report_json
 
-    def _write_review_cost(self, output_dir: Path) -> None:
-        """Write measured token usage for this review (K1).
+    def _write_review_cost(self, output_dir: Path, completed: bool = True) -> list:
+        """Write measured token usage for this review (K1), and return it.
 
         Reviewing is a real share of the cost of producing a paper — the
         gate can run up to 3 sampled reviews per cycle — and none of it
         was previously measured. Counts are raw; pricing is applied by
         the consumer so a rate change re-prices history.
+
+        `completed` is false when a stage raised: the ledger of a review
+        that did not finish is still written, because its calls were billed.
+        A run with no model call (every stage loaded from cache) writes
+        nothing, so it cannot overwrite the ledger of the run that produced
+        the cached outputs.
         """
+        calls: list = []
         try:
             import json as _json
 
@@ -209,7 +317,7 @@ class LSARPipeline:
 
             calls = drain_usage_log()
             if not calls:
-                return
+                return calls
             payload = {
                 "n_calls": len(calls),
                 "prompt_tokens": sum(c["prompt_tokens"] for c in calls),
@@ -217,11 +325,15 @@ class LSARPipeline:
                 "cached_prompt_tokens": sum(
                     c["cached_prompt_tokens"] for c in calls
                 ),
+                "completed": bool(completed),
                 "by_model": {},
+                "by_stage": {},
                 "calls": calls,
                 "note": (
                     "MEASURED provider usage for one LSAR review. Prompt and "
-                    "completion are separate because they price differently."
+                    "completion are separate because they price differently. "
+                    "Every billed call is recorded, including truncated, "
+                    "empty and refused answers and their retries."
                 ),
             }
             for c in calls:
@@ -232,16 +344,25 @@ class LSARPipeline:
                 m["n_calls"] += 1
                 m["prompt_tokens"] += c["prompt_tokens"]
                 m["completion_tokens"] += c["completion_tokens"]
+                s = payload["by_stage"].setdefault(
+                    c.get("stage") or "unlabelled",
+                    {"n_calls": 0, "prompt_tokens": 0, "completion_tokens": 0},
+                )
+                s["n_calls"] += 1
+                s["prompt_tokens"] += c["prompt_tokens"]
+                s["completion_tokens"] += c["completion_tokens"]
             (output_dir / "token_usage.json").write_text(
                 _json.dumps(payload, indent=2), encoding="utf-8"
             )
             logger.info(
-                "Token usage: %d calls, %d in / %d out (%d cached)",
+                "Token usage: %d calls, %d in / %d out (%d cached)%s",
                 payload["n_calls"], payload["prompt_tokens"],
                 payload["completion_tokens"], payload["cached_prompt_tokens"],
+                "" if completed else " -- review did NOT complete",
             )
         except Exception as exc:  # noqa: BLE001 — accounting is never fatal
             logger.warning("Token usage not recorded: %s", exc)
+        return calls
 
     # --- Stage runners with caching ---
 

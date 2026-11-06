@@ -202,8 +202,9 @@ class TestCreateLLMClient:
 
 
 class TestStageModelTiering:
-    """Per-stage model routing (2026-07-11): light stages on flash,
-    review/scoring calibration-pinned to deepseek-v4-pro."""
+    """Per-stage model routing still resolves (2026-07-11 tiering), but since
+    Phase 1j every stage is calibration-pinned to claude-sonnet-5-5 and the
+    shipped config routes none of them elsewhere."""
 
     CFG = {
         "llm": {
@@ -252,35 +253,39 @@ class TestStageModelTiering:
         from lsar.utils.llm_client import check_calibration_pin
 
         with mock_patch("lsar.utils.llm_client.logger") as mock_logger:
-            check_calibration_pin("review", "deepseek-v4-pro")
-            check_calibration_pin("ingestion", "deepseek-v4-flash")
+            check_calibration_pin("review", "claude-sonnet-5-5")
+            check_calibration_pin("ingestion", "claude-sonnet-5-5", "anthropic")
         assert not mock_logger.warning.called
 
-    def test_repo_config_pins_review_and_scoring(self):
-        """The shipped config.yaml must keep review+scoring on the
-        calibration-pinned model and route light stages to flash."""
+    def test_repo_config_runs_every_stage_on_the_pin(self):
+        """The shipped config.yaml must route EVERY stage, and the default
+        client, to the calibration-pinned model on the Anthropic API."""
         from pathlib import Path
 
         import yaml
 
         from lsar.utils.llm_client import (
             CALIBRATION_PINNED_MODEL,
+            CALIBRATION_PINNED_PROVIDER,
+            PIPELINE_STAGES,
+            off_pin_stages,
             resolve_stage_model,
             resolve_stage_provider,
         )
 
         cfg_path = Path(__file__).resolve().parent.parent / "config.yaml"
         cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-        # 2026-10-31: review and scoring moved to Claude for reviewer
-        # independence (brief section 5). The calibration pin still guards the
-        # DEFAULT configuration, so this test now asserts the intended split:
-        # generation on DeepSeek, judgement on Anthropic, light stages cheap.
-        assert resolve_stage_model(cfg, "review") == "claude-sonnet-5-5"
-        assert resolve_stage_model(cfg, "scoring") == "claude-sonnet-5-5"
-        assert resolve_stage_model(cfg, "ingestion") == "deepseek-v4-flash"
-        # The reviewer must not share a provider with the generator.
-        assert resolve_stage_provider(cfg, "review") != cfg["llm"]["provider"]
-        assert resolve_stage_provider(cfg, "scoring") != cfg["llm"]["provider"]
+        assert CALIBRATION_PINNED_MODEL == "claude-sonnet-5-5"
+        for stage in (None,) + PIPELINE_STAGES:
+            assert resolve_stage_model(cfg, stage) == CALIBRATION_PINNED_MODEL, stage
+            assert resolve_stage_provider(cfg, stage) == CALIBRATION_PINNED_PROVIDER, stage
+        assert off_pin_stages(cfg) == {}
+        # Reviewer independence (brief section 5), in its real form: EDM-ARS
+        # generates on DeepSeek (and, in the 1j A/B, a local Qwen); neither
+        # family may review or score.
+        for stage in ("review", "scoring"):
+            assert resolve_stage_provider(cfg, stage) not in {"deepseek", "openai", "minimax"}
+            assert not resolve_stage_model(cfg, stage).startswith(("deepseek", "qwen"))
 
     def test_pipeline_stage_client_cache_shares_by_model(self, tmp_path):
         """Stages resolving to the same model share one client."""

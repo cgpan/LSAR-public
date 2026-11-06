@@ -3,36 +3,23 @@
 
 # LLM settings
 llm:
-  provider: "deepseek"            # minimax retired 2026-07-03
-  model: "deepseek-v4-pro"        # default for any stage not listed below
-  # Model tiering (2026-07-11): reasoning-light stages run on the cheap
-  # tier; the review + scoring stages are CALIBRATION-PINNED to
-  # deepseek-v4-pro — every anchored threshold (EDM 6.3, JEDM 5.15,
-  # JLA 5.4) was computed from reviews generated AND scored by that
-  # model. Changing 'review' or 'scoring' logs a warning and
-  # invalidates calibrated verdicts until anchors are re-reviewed.
-  stage_models:
-    ingestion: "deepseek-v4-flash"             # metadata extraction fallback
-    venue_classification: "deepseek-v4-flash"  # semantic venue match
-    related_work: "deepseek-v4-flash"          # queries + relevance + summaries
-    review: "claude-sonnet-5-5"                 # brief section 5: reviewer independence
-    scoring: "claude-sonnet-5-5"                # brief section 5: reviewer independence
-  # Per-stage PROVIDER (2026-10-31). Added for reviewer independence: the
-  # review and scoring stages can run on an Anthropic model while ingestion,
-  # venue classification and related work stay on DeepSeek. Uncomment to
-  # switch; leaving it absent keeps one provider for every stage.
+  # Phase 1j WP7 (owner decision 3, 2026-11-06): EVERY stage runs on one
+  # model -- ingestion, venue classification, related work, review and
+  # scoring all inherit the two lines below. There are deliberately no
+  # stage_models / stage_providers overrides.
   #
-  # WARNING: routing 'review' or 'scoring' off deepseek-v4-pro INVALIDATES
-  # every calibrated threshold in calibration/ until the anchor corpora are
-  # re-reviewed with the new model (the pin below warns about exactly this).
-  # Until then treat every score as ADVISORY.
+  # The whole pipeline is CALIBRATION-PINNED to anthropic/claude-sonnet-5-5
+  # (lsar/utils/llm_client.py): the AERA_OPEN threshold was re-anchored with
+  # every stage on it. Routing any stage elsewhere (llm.stage_models /
+  # llm.stage_providers still work) logs a warning and marks the review
+  # ADVISORY, and so does any ledger call answered by another model.
   #
-  stage_providers:
-    review: "anthropic"
-    scoring: "anthropic"
-  # and, in stage_models above:
-  #   review: "claude-sonnet-5-5"
-  #   scoring: "claude-sonnet-5-5"
+  # History: 2026-07 tiering ran stages 1-3 on deepseek-v4-flash and review
+  # and scoring on deepseek-v4-pro; from 2026-10-31 review and scoring ran on
+  # Claude while stages 1-3 stayed on DeepSeek (the "mixed pipeline" of
+  # Phase 1c-1i). minimax retired 2026-07-03.
+  provider: "anthropic"
+  model: "claude-sonnet-5-5"
   # J1 (2026-08-07): was 4096, which is BELOW what the review templates
   # ask for (EDM: "200-500 words of detailed feedback per dimension" x 8
   # dimensions), and reasoning models spend part of the budget before

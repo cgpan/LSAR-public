@@ -80,6 +80,12 @@ def main(argv: list[str] | None = None) -> int:
                 f"{block.get('reviewer')}; recomputed " + str(block.get("reason", ""))
             ),
         }
+        # Phase 1j: the pipeline a threshold was computed on decides whether
+        # it applies to a review (lsar.pipeline.reviewer_record reads it from
+        # this mirror), so it is copied whenever the corpus records it.
+        for optional in ("pipeline", "reviews_per_anchor", "p25_ci95"):
+            if block.get(optional) is not None:
+                criteria["calibration"][optional] = block[optional]
         print(f"{venue} -> {stem}.yaml: p25 {block['p25']}, median {block['median']}, n {n}")
         if args.write:
             path.write_text(yaml.safe_dump(criteria, sort_keys=False), encoding="utf-8")

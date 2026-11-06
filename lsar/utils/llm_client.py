@@ -28,10 +28,17 @@ _TRUNCATION_REASONS = {"length", "max_tokens", "MAX_TOKENS"}
 # cannot be turned into a defensible cost.
 _USAGE_LOG: list = []
 
+#: The pipeline stage whose calls are being metered. Set by the pipeline
+#: as it hands each stage its client, so every ledger row says which stage
+#: made the call. Stages run one after another, so one value suffices.
+_METER_STAGE: str = ""
+
 
 def reset_usage_log() -> None:
     """Start a fresh measurement window (called per review)."""
+    global _METER_STAGE
     _USAGE_LOG.clear()
+    _METER_STAGE = ""
 
 
 def drain_usage_log() -> list:
@@ -41,8 +48,22 @@ def drain_usage_log() -> list:
     return out
 
 
-def _meter(response, model: str, provider: str, stage: str = "") -> None:
-    """Record one call's usage. Never raises into the caller."""
+def set_meter_stage(stage: Optional[str]) -> None:
+    """Label the ledger rows that follow with this pipeline stage."""
+    global _METER_STAGE
+    _METER_STAGE = str(stage or "")
+
+
+def _meter(
+    response, model: str, provider: str, stage: str = "", stop_reason: object = None
+) -> None:
+    """Record one call's usage. Never raises into the caller.
+
+    Called BEFORE the empty/truncated-response guard: a response cut off at
+    the token cap is billed in full, so it belongs in the ledger even though
+    the guard then rejects it. Before Phase 1j the guard ran first, and every
+    truncated call (and its retries) was billed but never recorded.
+    """
     try:
         usage = getattr(response, "usage", None)
         if usage is None:
@@ -63,10 +84,11 @@ def _meter(response, model: str, provider: str, stage: str = "") -> None:
         _USAGE_LOG.append({
             "provider": provider,
             "model": model,
-            "stage": stage,
+            "stage": stage or _METER_STAGE,
             "prompt_tokens": _get("prompt_tokens", "input_tokens"),
             "completion_tokens": _get("completion_tokens", "output_tokens"),
             "cached_prompt_tokens": cached,
+            "stop_reason": None if stop_reason is None else str(stop_reason),
         })
     except Exception:  # noqa: BLE001 - metering is never fatal
         pass
@@ -210,7 +232,7 @@ def _is_refusal(stop_reason: object) -> bool:
 class AnthropicClient:
     """LLM client using Anthropic's Claude API."""
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "claude-sonnet-4-20250514"):
+    def __init__(self, api_key: Optional[str] = None, model: str = "claude-sonnet-5-5"):
         """Initialize the Anthropic client.
 
         Args:
@@ -274,16 +296,16 @@ class AnthropicClient:
                 answered_by,
                 self.model,
             )
+        # Meter first: a refused, empty or truncated answer is still billed.
+        _meter(response, answered_by, "anthropic", stop_reason=stop_reason)
         if _is_refusal(stop_reason):
             logger.error(
                 "Anthropic refused the request (stop_reason='refusal', model=%s); "
                 "returning empty text so the caller cannot treat it as a review.",
                 answered_by,
             )
-            _meter(response, answered_by, "anthropic")
             return ""
         _guard_response(text, stop_reason, self.model, max_tokens, "Anthropic")
-        _meter(response, answered_by, "anthropic")
         logger.debug("Anthropic response: %d chars from %s", len(text), answered_by)
         return text
 
@@ -375,9 +397,9 @@ class MiniMaxClient:
         # MiniMax may return thinking blocks; extract only text blocks
         text_parts = [block.text for block in response.content if block.type == "text"]
         text = "\n".join(text_parts)
-        _guard_response(text, getattr(response, "stop_reason", None),
-                        self.model, max_tokens, "MiniMax")
-        _meter(response, self.model, "minimax")
+        stop_reason = getattr(response, "stop_reason", None)
+        _meter(response, self.model, "minimax", stop_reason=stop_reason)
+        _guard_response(text, stop_reason, self.model, max_tokens, "MiniMax")
         logger.debug("MiniMax response: %d chars", len(text))
         return text
 
@@ -484,8 +506,8 @@ class OpenAIClient:
         # a truncated one, with finish_reason never inspected.
         finish = getattr(choice, "finish_reason", None)
         text = choice.message.content or ""
+        _meter(response, self.model, "openai-compatible", stop_reason=finish)
         _guard_response(text, finish, self.model, max_tokens, "OpenAI-compatible")
-        _meter(response, self.model, "openai-compatible")
         logger.debug("OpenAI response: %d chars (finish=%s)", len(text), finish)
         return text
 
@@ -515,33 +537,93 @@ class OpenAIClient:
             return _extract_json(text)
 
 
-# Calibration pin (2026-07-11): every anchored threshold in
-# calibration/anchors_edm.yaml (EDM P25 6.3, JEDM 5.15, JLA 5.4) was
-# computed from reviews GENERATED and SCORED by this model. Routing the
-# 'review' or 'scoring' stage to a different model silently invalidates
-# those thresholds — all anchor corpora must be re-reviewed to
-# recalibrate. Stages 1-3 (ingestion, venue classification, related
-# work) only assemble review INPUTS and may be tiered freely.
-CALIBRATION_PINNED_MODEL = "deepseek-v4-pro"
-CALIBRATION_PINNED_STAGES = ("review", "scoring")
+#: Every pipeline stage that calls a model, in pipeline order.
+PIPELINE_STAGES = (
+    "ingestion",
+    "venue_classification",
+    "related_work",
+    "review",
+    "scoring",
+)
+
+# Calibration pin (Phase 1j WP7, owner decision 3, 2026-11-06).
+#
+# Every stage runs on one model, claude-sonnet-5-5 on the Anthropic API, and
+# the AERA_OPEN threshold was re-anchored with every stage on it. All five
+# stages are pinned, not only review and scoring: stages 1-3 build what the
+# reviewer reads (the metadata, the related-work list and its summaries), so
+# a threshold computed with them on one model does not transfer to another.
+#
+# The previous pin named deepseek-v4-pro, the model of the 2026-07
+# calibrations, long after review and scoring had moved to Claude; every
+# Phase 1i score was therefore marked advisory by LSAR itself.
+CALIBRATION_PINNED_MODEL = "claude-sonnet-5-5"
+CALIBRATION_PINNED_PROVIDER = "anthropic"
+CALIBRATION_PINNED_STAGES = PIPELINE_STAGES
+
+#: What a venue's calibration block records as its `pipeline` when its
+#: anchors were reviewed with every stage on the pinned model. A threshold
+#: whose block names any other pipeline (or none) is not valid for a review
+#: produced under the pin.
+PINNED_PIPELINE = (
+    f"all-stages:{CALIBRATION_PINNED_PROVIDER}/{CALIBRATION_PINNED_MODEL}"
+)
 
 
-def check_calibration_pin(stage: Optional[str], model: str) -> None:
+def check_calibration_pin(
+    stage: Optional[str], model: str, provider: Optional[str] = None
+) -> None:
     """Warn when a calibration-pinned stage is routed off the pinned model."""
-    if (
-        stage in CALIBRATION_PINNED_STAGES
-        and model
-        and model != CALIBRATION_PINNED_MODEL
-    ):
+    if stage not in CALIBRATION_PINNED_STAGES:
+        return
+    off_model = bool(model) and model != CALIBRATION_PINNED_MODEL
+    off_provider = bool(provider) and provider != CALIBRATION_PINNED_PROVIDER
+    if off_model or off_provider:
         logger.warning(
-            "Stage %r is routed to model %r but the anchored calibration "
-            "thresholds were computed with %r. Calibrated verdicts are "
-            "INVALID until the anchor corpora are re-reviewed with the "
-            "new model.",
+            "Stage %r is routed to %s/%s but the anchored calibration "
+            "thresholds were computed with every stage on %s/%s. Calibrated "
+            "verdicts are INVALID for this review; it is advisory.",
             stage,
-            model,
+            provider or "?",
+            model or "?",
+            CALIBRATION_PINNED_PROVIDER,
             CALIBRATION_PINNED_MODEL,
         )
+
+
+def is_pinned_call(call: dict) -> bool:
+    """True when one ledger row was answered by the pinned model and provider."""
+    return (
+        str(call.get("model") or "") == CALIBRATION_PINNED_MODEL
+        and str(call.get("provider") or "") == CALIBRATION_PINNED_PROVIDER
+    )
+
+
+def ledger_off_pin_calls(calls: list) -> list:
+    """Ledger rows (token_usage.json `calls`) NOT made on the pinned model.
+
+    The ledger records the model that actually answered (a server-side
+    fallback included), so this is the check that a review was produced by
+    the pinned model, not merely configured for it.
+    """
+    return [call for call in calls or [] if not is_pinned_call(call)]
+
+
+def off_pin_stages(config: dict) -> dict:
+    """Stages whose configured (provider, model) is not the pin.
+
+    The default client (stage None) is included under the key "default":
+    it is what any stage without its own entry falls back to.
+    """
+    off: dict = {}
+    for stage in (None,) + PIPELINE_STAGES:
+        provider = resolve_stage_provider(config, stage)
+        model = resolve_stage_model(config, stage) or (
+            CALIBRATION_PINNED_MODEL if provider == "anthropic" else ""
+        )
+        if (provider, model) != (CALIBRATION_PINNED_PROVIDER, CALIBRATION_PINNED_MODEL):
+            off[stage or "default"] = {"provider": provider, "model": model}
+    return off
 
 
 def resolve_stage_model(config: dict, stage: Optional[str] = None) -> str:
@@ -590,10 +672,10 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
             venue_classification, related_work, review, scoring) to
             per-stage model overrides for cost tiering.
         stage: Optional pipeline stage name. When given, the model is
-            resolved via :func:`resolve_stage_model` so reasoning-light
-            stages can run on a cheaper model (e.g. deepseek-v4-flash)
-            while the review/scoring stages keep the calibration-pinned
-            model.
+            resolved via :func:`resolve_stage_model`. Every stage is
+            calibration-pinned to claude-sonnet-5-5 (Phase 1j); a stage
+            routed elsewhere still runs, but warns and its review is
+            marked advisory.
 
     Returns:
         An LLM client instance.
@@ -604,10 +686,11 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
     llm_config = config.get("llm", {})
     provider = resolve_stage_provider(config, stage)
     model = resolve_stage_model(config, stage)
-    check_calibration_pin(stage, model)
+    if provider == "anthropic":
+        model = model or CALIBRATION_PINNED_MODEL
+    check_calibration_pin(stage, model, provider)
 
     if provider == "anthropic":
-        model = model or "claude-sonnet-4-20250514"
         return AnthropicClient(model=model)
     elif provider == "openai":
         model = model or "gpt-4o"

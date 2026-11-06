@@ -1,4 +1,4 @@
-"""Search credentials that rotate, and a fallback that does not need them.
+"""Search credentials that rotate.
 
 The project has three Tavily keys. The .env file listed all three under the
 SAME name, so os.environ exposed exactly one of them and the other two were
@@ -6,10 +6,10 @@ invisible -- a quota wall waiting to happen with two spare keys sitting in the
 file. This module reads TAVILY_API_KEY, TAVILY_API_KEY_2, TAVILY_API_KEY_3 and
 rotates on exhaustion.
 
-When every key is spent the point is not to fail: DeepSeek exposes a search
-endpoint (POST /v1/tools/search) that authenticates with the generator key the
-project already has, so related-work search degrades to a different engine
-rather than to nothing.
+When every key is spent, web search returns nothing and related work comes
+from Semantic Scholar and arXiv. The DeepSeek search fallback that used to
+take over here was removed in Phase 1j (WP7): it spent outside every LSAR
+ledger and added a second provider to a pipeline pinned to one model.
 
 Keys are never logged. A key is reported by its SLOT ("tavily[2]"), never by its
 value, and the same rule holds in exceptions.

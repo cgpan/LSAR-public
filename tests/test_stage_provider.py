@@ -58,19 +58,39 @@ class TestProviderResolution:
 
 
 class TestCalibrationPin:
+    """Phase 1j WP7: the pin is claude-sonnet-5-5 on anthropic, every stage."""
+
     def test_an_off_pin_review_model_warns(self, caplog: pytest.LogCaptureFixture) -> None:
         with caplog.at_level("WARNING", logger="lsar.llm_client"):
-            check_calibration_pin("review", "claude-sonnet-5-5")
+            check_calibration_pin("review", "deepseek-v4-pro")
         assert any("INVALID" in r.message for r in caplog.records)
 
     def test_the_pinned_model_does_not_warn(self, caplog: pytest.LogCaptureFixture) -> None:
         with caplog.at_level("WARNING", logger="lsar.llm_client"):
-            check_calibration_pin("review", "deepseek-v4-pro")
+            check_calibration_pin("review", "claude-sonnet-5-5", "anthropic")
         assert not any("INVALID" in r.message for r in caplog.records)
 
-    def test_an_unpinned_stage_does_not_warn(self, caplog: pytest.LogCaptureFixture) -> None:
+    def test_every_pipeline_stage_is_pinned(self, caplog: pytest.LogCaptureFixture) -> None:
+        """Stages 1-3 used to be free to tier; they now build calibrated inputs."""
+        for stage in ("ingestion", "venue_classification", "related_work"):
+            caplog.clear()
+            with caplog.at_level("WARNING", logger="lsar.llm_client"):
+                check_calibration_pin(stage, "deepseek-v4-flash")
+            assert any("INVALID" in r.message for r in caplog.records), stage
+
+    def test_the_pinned_model_on_another_provider_warns(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level("WARNING", logger="lsar.llm_client"):
-            check_calibration_pin("ingestion", "deepseek-v4-flash")
+            check_calibration_pin("scoring", "claude-sonnet-5-5", "openai")
+        assert any("INVALID" in r.message for r in caplog.records)
+
+    def test_a_name_that_is_not_a_pipeline_stage_does_not_warn(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level("WARNING", logger="lsar.llm_client"):
+            check_calibration_pin(None, "deepseek-v4-flash")
+            check_calibration_pin("report", "deepseek-v4-flash")
         assert not any("INVALID" in r.message for r in caplog.records)
 
 

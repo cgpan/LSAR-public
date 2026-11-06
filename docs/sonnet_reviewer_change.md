@@ -170,3 +170,41 @@ Reviewing JEDM anchors through the EDM conference template measures the wrong
 thing: a methods journal expects depth over novelty, and the EDM template asks
 for neither. Re-anchoring JEDM before writing that template would bake the
 mismatch into a threshold. Templates first, then anchors.
+
+## Update (2026-11-06, Phase 1j WP7): every stage on Sonnet, and the ledger proves it
+
+Owner decision 3 of Phase 1j. The mixed pipeline above (review and scoring on
+Claude, stages 1–3 on deepseek-v4-flash) is retired.
+
+* **One model.** `config.yaml` sets `provider: anthropic`, `model:
+  claude-sonnet-5-5` and no per-stage overrides, so ingestion, venue
+  classification, related work, review and scoring all run on it. The code
+  defaults (`AnthropicClient`, `create_llm_client`) are the same model.
+* **The pin names it.** `CALIBRATION_PINNED_MODEL` was still `deepseek-v4-pro`,
+  so LSAR marked every Phase 1i score advisory itself. It is now
+  `claude-sonnet-5-5` on `anthropic`, for all five stages: stages 1–3 build
+  what the reviewer reads, so they are part of what a threshold measures.
+* **Validity comes from the ledger.** `reviewer_record` is valid only when the
+  configuration is on the pin, the review's own `token_usage.json` is
+  non-empty with every call answered by the pinned model, and the venue's
+  calibration block records `pipeline: all-stages:anthropic/claude-sonnet-5-5`.
+  Otherwise the report says `advisory: true` with every reason.
+* **Every billed call is in the ledger.** Calls are metered before the
+  truncation guard (a capped answer is billed; it used to vanish from the
+  ledger with its retries), each row records its stage and stop reason, and a
+  review that dies part-way still writes its ledger (`completed: false`).
+* **No unmetered search.** The DeepSeek web-search fallback, which spent on the
+  DeepSeek key outside every ledger, is removed. With no usable Tavily key,
+  web search returns nothing.
+* **Related-work summaries work.** The summarizer's cap was 512 tokens, below
+  the 200–400 words its prompt asks for: 1,037 of the 1,042 summary attempts in
+  `outputs/` were cut off, so the reviewer only ever saw "[Summary
+  unavailable: ...]". The cap is now 2048; the J1 guard still rejects a
+  truncated answer.
+
+Tests: `tests/test_sonnet_only_ledger.py` fails if any ledger call of the
+shipped pipeline is off the pin; `tests/test_reviewer_record.py`,
+`tests/test_search_key_rotation.py` and `tests/test_reanchor_phase1j.py` cover
+the rest. AERA_OPEN is re-anchored on this pipeline by
+`scripts/reanchor_phase1j.py`; the other venues' thresholds were computed on
+earlier pipelines and stay advisory under the new pin until re-anchored.
