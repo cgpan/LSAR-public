@@ -570,6 +570,15 @@ def aggregate(anchors: list[dict]) -> dict:
     }
 
 
+#: Everything that decides how a review is produced.
+PIPELINE_PATHS = ("lsar", "config.yaml", "venue_criteria", "scripts/run_review.py")
+
+
+def pipeline_trees(commit: str) -> dict:
+    """Git object ids of the review-producing code at a commit."""
+    return {path: git("rev-parse", f"{commit}:{path}") for path in PIPELINE_PATHS}
+
+
 def superseded_blocks() -> list[dict]:
     """The mixed-pipeline AERA_OPEN thresholds this re-anchor replaces."""
     out = []
@@ -625,6 +634,11 @@ def record(args: argparse.Namespace) -> int:
     log_rows = [json.loads(line) for line in RUN_LOG.read_text(encoding="utf-8").splitlines()
                 if line.strip()] if RUN_LOG.exists() else []
     commits = sorted({row.get("commit") for row in log_rows if row.get("commit")})
+    # The driver may be committed again between launches; what must not move
+    # is the code that produces a review. Record its git tree per commit.
+    trees = {commit: pipeline_trees(commit) for commit in commits}
+    stray = [d for d in state["launched"]
+             if d.name not in {Path(str(row.get("run_dir") or "")).name for row in log_rows}]
     anchors_out = []
     for anchor in state["anchors"]:
         used = anchor["valid"][:REVIEWS_PER_ANCHOR]
@@ -637,9 +651,10 @@ def record(args: argparse.Namespace) -> int:
             "reviews": used,
             "overall_scores": [r["overall"] for r in used],
             "overall_median": statistics.median(float(r["overall"]) for r in used),
+            # Kept whole (ledger included) so the record's spend total can be
+            # recomputed from the record alone.
             "not_used": [
-                {"run_dir": r["run_dir"], "overall": r["overall"], "cost_usd": r["cost_usd"],
-                 "problems": r["problems"] or ["valid, but launched after the first three"]}
+                {**r, "problems": r["problems"] or ["valid, but launched after the first three"]}
                 for r in anchor["reviews"] if r["run_dir"] not in used_dirs
             ],
         })
@@ -693,6 +708,10 @@ def record(args: argparse.Namespace) -> int:
         "reviewer_model": CALIBRATION_PINNED_MODEL,
         "provider": CALIBRATION_PINNED_PROVIDER,
         "lsar_commits_used": commits,
+        "pipeline_trees_by_commit": trees,
+        "pipeline_code_identical_across_commits": len(
+            {json.dumps(tree, sort_keys=True) for tree in trees.values()}) <= 1,
+        "launched_dirs_missing_from_run_log": [rel(d) for d in stray],
         "generator": "scripts/reanchor_phase1j.py --record",
         "protocol": {
             "reviews_per_anchor": REVIEWS_PER_ANCHOR,
@@ -762,7 +781,11 @@ def markdown(payload: dict) -> str:
         f"- **Decision:** {payload['decision']}.",
         f"- **Pipeline:** `{payload['pipeline']}`: ingestion, venue classification, related "
         "work, review and scoring all on claude-sonnet-5-5.",
-        f"- **LSAR commit(s) under test:** {', '.join(c[:10] for c in payload['lsar_commits_used']) or 'not logged'}.",
+        f"- **LSAR commit(s) under test:** {', '.join(c[:10] for c in payload['lsar_commits_used']) or 'not logged'}"
+        + ("; the review-producing code (`lsar/`, `config.yaml`, `venue_criteria/`, "
+           "`scripts/run_review.py`) is identical across them."
+           if payload["pipeline_code_identical_across_commits"]
+           else "; WARNING: the review-producing code differs between them."),
         f"- **Protocol:** {payload['protocol']['aggregation']}; bootstrap "
         f"{payload['protocol']['bootstrap']['n']} draws, seed {payload['protocol']['bootstrap']['seed']}; "
         f"{payload['protocol']['selection']}.",
