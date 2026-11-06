@@ -53,7 +53,8 @@ def test_the_boundary_counts_as_meeting_it() -> None:
 
 @pytest.mark.parametrize(
     ("venue", "p25"),
-    [("EDM", "6.3"), ("JEDM", "5.425"), ("JLA", "5.4"), ("AERA_OPEN", "5.825")],
+    # AERA_OPEN re-anchored 2026-11-06 (Phase 1j WP7, all-Sonnet): 5.825 -> 5.925
+    [("EDM", "6.3"), ("JEDM", "5.425"), ("JLA", "5.4"), ("AERA_OPEN", "5.925")],
 )
 def test_every_calibrated_venue_reports_its_own_threshold(
     venue: str, p25: str

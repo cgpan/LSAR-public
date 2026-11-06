@@ -1,0 +1,158 @@
+schema: lsar_calibration_phase1j_v1
+created: '2026-11-06T15:24:55+00:00'
+reviewer_model: claude-sonnet-5-5
+pipeline: all-stages:anthropic/claude-sonnet-5-5
+reviews_per_anchor: 3
+aggregation: median of 3 reviews per anchor; P25 across anchor medians
+bootstrap:
+  n: 4000
+  seed: 42
+  interval: percentile 95%
+status: owner-approved re-anchor (decision 3, 2026-11-06); replaces the mixed-pipeline
+  AERA_OPEN thresholds (anchors_phase1c.yaml, anchors_edm.yaml)
+record: calibration/phase1j_aera_open_reanchor.json
+venues:
+  AERA_OPEN:
+    n_anchors: 10
+    overall_p25: 5.925
+    overall_p25_ci95:
+    - 5.7
+    - 6.225
+    overall_median: 6.15
+    overall_test_retest_sd: 0.242
+    per_dimension:
+      Clarity of Communication:
+        p25: 6.25
+        p25_ci95:
+        - 5.25
+        - 7.0
+        median: 7.0
+        test_retest_sd: 0.389
+        n_anchors: 10
+      Empirical Support / Results:
+        p25: 4.0
+        p25_ci95:
+        - 4.0
+        - 5.0
+        median: 5.0
+        test_retest_sd: 0.346
+        n_anchors: 10
+      Ethics, Fairness & Equity:
+        p25: 6.0
+        p25_ci95:
+        - 5.0
+        - 6.0
+        median: 6.0
+        test_retest_sd: 0.52
+        n_anchors: 10
+      Methodological Rigor:
+        p25: 5.0
+        p25_ci95:
+        - 4.0
+        - 5.0
+        median: 5.0
+        test_retest_sd: 0.404
+        n_anchors: 10
+      Novelty:
+        p25: 6.0
+        p25_ci95:
+        - 5.25
+        - 7.0
+        median: 6.5
+        test_retest_sd: 0.0
+        n_anchors: 10
+      Relevance:
+        p25: 8.0
+        p25_ci95:
+        - 8.0
+        - 8.0
+        median: 8.0
+        test_retest_sd: 0.173
+        n_anchors: 10
+      Significance & Impact:
+        p25: 6.0
+        p25_ci95:
+        - 5.25
+        - 6.0
+        median: 6.0
+        test_retest_sd: 0.289
+        n_anchors: 10
+      Theoretical/Conceptual Grounding:
+        p25: 6.0
+        p25_ci95:
+        - 6.0
+        - 6.0
+        median: 6.0
+        test_retest_sd: 0.431
+        n_anchors: 10
+    anchors:
+    - paper: 01_2025_Between_Transaction_and_Collaboration_Struggles_for_Coherence_Responsiveness_and_Mutuality_in_a_Fizzled_O.pdf
+      doi: 10.1177/23328584251401885
+      overall_median: 6.3
+      reviews:
+      - outputs/p1j_reanchor_aera_open_01_2025_between_transaction_and_collabor_1793976718_7ce566
+      - outputs/p1j_reanchor_aera_open_01_2025_between_transaction_and_collabor_1793977388_a3ac5c
+      - outputs/p1j_reanchor_aera_open_01_2025_between_transaction_and_collabor_1793977901_16859e
+    - paper: 02_2025_A_Planet_Shaker_Educational_Impacts_of_USAIDs_Dismantling.pdf
+      doi: 10.1177/23328584251401508
+      overall_median: 6.4
+      reviews:
+      - outputs/p1j_reanchor_aera_open_02_2025_a_planet_shaker_educational_impa_1793976915_38e527
+      - outputs/p1j_reanchor_aera_open_02_2025_a_planet_shaker_educational_impa_1793977405_695d7f
+      - outputs/p1j_reanchor_aera_open_02_2025_a_planet_shaker_educational_impa_1793978015_44a854
+    - paper: 03_2025_De_Facto_Suspensions_Informal_Exclusionary_Discipline_Practices_in_Public_Preschool_and_Early_Elementary_.pdf
+      doi: 10.1177/23328584251375062
+      overall_median: 6.7
+      reviews:
+      - outputs/p1j_reanchor_aera_open_03_2025_de_facto_suspensions_informal_ex_1793976915_7a60c6
+      - outputs/p1j_reanchor_aera_open_03_2025_de_facto_suspensions_informal_ex_1793977414_bedf73
+      - outputs/p1j_reanchor_aera_open_03_2025_de_facto_suspensions_informal_ex_1793978075_b7a048
+    - paper: 04_2025_Development_and_Initial_Validation_of_the_Transformative_Justice_Scale_Assessing_Teachers_Capacity_for_Tr.pdf
+      doi: 10.1177/23328584251394657
+      overall_median: 5.7
+      reviews:
+      - outputs/p1j_reanchor_aera_open_04_2025_development_and_initial_validati_1793976916_1b093d
+      - outputs/p1j_reanchor_aera_open_04_2025_development_and_initial_validati_1793977569_ec7db3
+      - outputs/p1j_reanchor_aera_open_04_2025_development_and_initial_validati_1793978088_9c6e8e
+    - paper: 05_2025_The_Conference_Room_Where_it_Happens_Explaining_Disproportional_Representation_in_Gifted_and_Talented_Edu.pdf
+      doi: 10.1177/23328584251369849
+      overall_median: 5.9
+      reviews:
+      - outputs/p1j_reanchor_aera_open_05_2025_the_conference_room_where_it_hap_1793976916_56659b
+      - outputs/p1j_reanchor_aera_open_05_2025_the_conference_room_where_it_hap_1793977596_b3fdd4
+      - outputs/p1j_reanchor_aera_open_05_2025_the_conference_room_where_it_hap_1793978095_f0a195
+    - paper: 06_2025_Educational_Equity_for_Street_Youth_Examining_Street_Schools_through_the_Lense_of_Rightful_Presence.pdf
+      doi: 10.1177/23328584251378078
+      overall_median: 6.2
+      reviews:
+      - outputs/p1j_reanchor_aera_open_06_2025_educational_equity_for_street_yo_1793977131_2fda48
+      - outputs/p1j_reanchor_aera_open_06_2025_educational_equity_for_street_yo_1793977615_bce0cd
+      - outputs/p1j_reanchor_aera_open_06_2025_educational_equity_for_street_yo_1793978254_edc867
+    - paper: 07_2025_Teacher_Candidates_Perceptions_of_Mixed_Reality_Simulations_Variations_by_Task_Support_and_Mode_of_Delive.pdf
+      doi: 10.1177/23328584251375064
+      overall_median: 6.0
+      reviews:
+      - outputs/p1j_reanchor_aera_open_07_2025_teacher_candidates_perceptions_o_1793977132_a7292e
+      - outputs/p1j_reanchor_aera_open_07_2025_teacher_candidates_perceptions_o_1793977654_13754e
+      - outputs/p1j_reanchor_aera_open_07_2025_teacher_candidates_perceptions_o_1793978272_e5467b
+    - paper: 08_2025_How_Academic_Preparation_Shapes_College_Students_Own_Success_and_the_Success_of_their_Peers_in_Corequisit.pdf
+      doi: 10.1177/23328584251385469
+      overall_median: 5.7
+      reviews:
+      - outputs/p1j_reanchor_aera_open_08_2025_how_academic_preparation_shapes__1793977170_c49a17
+      - outputs/p1j_reanchor_aera_open_08_2025_how_academic_preparation_shapes__1793977772_777f4a
+      - outputs/p1j_reanchor_aera_open_08_2025_how_academic_preparation_shapes__1793978310_4fa5a4
+    - paper: 09_2025_Benchmark_Modules_A_Better_Interim_Assessment_Evidence_From_Statewide_Use_of_Benchmark_Modules_in_Utah.pdf
+      doi: 10.1177/23328584251369828
+      overall_median: 6.1
+      reviews:
+      - outputs/p1j_reanchor_aera_open_09_2025_benchmark_modules_a_better_inter_1793977184_93c6b9
+      - outputs/p1j_reanchor_aera_open_09_2025_benchmark_modules_a_better_inter_1793977828_0ef709
+      - outputs/p1j_reanchor_aera_open_09_2025_benchmark_modules_a_better_inter_1793978339_a93899
+    - paper: 10_2025_Replicating_a_Middle_School_Belonging_Intervention_Evidence_from_a_Randomized_Trial_Within_a_New_School_D.pdf
+      doi: 10.1177/23328584251364785
+      overall_median: 6.3
+      reviews:
+      - outputs/p1j_reanchor_aera_open_10_2025_replicating_a_middle_school_belo_1793977387_b58775
+      - outputs/p1j_reanchor_aera_open_10_2025_replicating_a_middle_school_belo_1793977840_f49be8
+      - outputs/p1j_reanchor_aera_open_10_2025_replicating_a_middle_school_belo_1793978484_1b1ecd

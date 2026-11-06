@@ -19,7 +19,7 @@ that venue actually published.
 | **EDM** | International Conference on Educational Data Mining | Conference | **6.3** (P25, n=15) |
 | **L@S** | ACM Conference on Learning at Scale | Conference | — |
 | **LAK** | International Conference on Learning Analytics & Knowledge | Conference | — |
-| **AERA Open** | AERA Open | Journal | **6.6** (P25, n=11) |
+| **AERA Open** | AERA Open | Journal | **5.925** (P25, n=10, median of 3 reviews, every stage on Sonnet; [record](calibration/phase1j_aera_open_reanchor.md)) |
 | **JEDM** | Journal of Educational Data Mining | Journal | **5.15** (P25, n=10) |
 | **JLA** | Journal of Learning Analytics | Journal | **5.4** (P25, n=9) |
 | **JEBS** | Journal of Educational and Behavioral Statistics | Journal | — |

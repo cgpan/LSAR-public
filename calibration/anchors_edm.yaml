@@ -56,25 +56,55 @@ venues:
     reviewer: claude-sonnet-5-5
     weights_version: VENUE_WEIGHTS JLA 2026-10-31
   AERA_OPEN:
-    p25: 5.825
-    median: 6.05
+    p25: 5.925
+    median: 6.15
     n_anchors: 10
     scores:
-    - 5.4
-    - 5.6
-    - 5.8
+    - 5.7
+    - 5.7
     - 5.9
-    - 5.9
-    - 6.2
+    - 6.0
+    - 6.1
     - 6.2
     - 6.3
-    - 6.5
+    - 6.3
+    - 6.4
     - 6.7
+    p25_ci95:
+    - 5.7
+    - 6.225
+    reviews_per_anchor: 3
+    aggregation: median of 3 reviews per anchor; P25 across anchor medians
+    pipeline: all-stages:anthropic/claude-sonnet-5-5
     anchor_source: docs/journal_papers (owner-supplied corpus, 2026-10-31)
-    reason: owner-supplied journal anchor corpus (10 papers), claude-sonnet-5-5 reviewer,
-      journal-specific template
+    reason: Phase 1j WP7 re-anchor, every stage on claude-sonnet-5-5 (owner decision
+      3, 2026-11-06); record calibration/phase1j_aera_open_reanchor.json
     reviewer: claude-sonnet-5-5
     weights_version: VENUE_WEIGHTS AERA_OPEN 2026-10-31
+    superseded:
+    - p25: 5.825
+      median: 6.05
+      n_anchors: 10
+      scores:
+      - 5.4
+      - 5.6
+      - 5.8
+      - 5.9
+      - 5.9
+      - 6.2
+      - 6.2
+      - 6.3
+      - 6.5
+      - 6.7
+      reviewer: claude-sonnet-5-5
+      anchor_source: docs/journal_papers (owner-supplied corpus, 2026-10-31)
+      reason: owner-supplied journal anchor corpus (10 papers), claude-sonnet-5-5
+        reviewer, journal-specific template
+      weights_version: VENUE_WEIGHTS AERA_OPEN 2026-10-31
+      pipeline: review+scoring anthropic/claude-sonnet-5-5; stages 1-3 deepseek-v4-flash
+      reviews_per_anchor: 1
+      why_superseded: 'Phase 1j WP7 (owner decision 3, 2026-11-06): re-anchored with
+        every stage on claude-sonnet-5-5, median of 3 reviews per anchor'
   JEM:
     p25: 5.7
     median: 5.75

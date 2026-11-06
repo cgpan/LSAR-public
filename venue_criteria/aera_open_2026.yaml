@@ -37,23 +37,28 @@ journal_expectations:
 calibration:
   calibrated: true
   n_anchors: 10
-  p25: 5.825
-  median: 6.05
+  p25: 5.925
+  median: 6.15
   scores:
-  - 5.4
-  - 5.6
-  - 5.8
+  - 5.7
+  - 5.7
   - 5.9
-  - 5.9
-  - 6.2
+  - 6.0
+  - 6.1
   - 6.2
   - 6.3
-  - 6.5
+  - 6.3
+  - 6.4
   - 6.7
   anchor_source: docs/journal_papers (owner-supplied corpus, 2026-10-31)
   reviewer: claude-sonnet-5-5
   weights_version: VENUE_WEIGHTS AERA_OPEN 2026-10-31
   canonical_source: calibration/anchors_edm.yaml -> venues.AERA_OPEN
-  note: P25 of published anchor papers reviewed by claude-sonnet-5-5; recomputed owner-supplied
-    journal anchor corpus (10 papers), claude-sonnet-5-5 reviewer, journal-specific
-    template
+  note: P25 of published anchor papers reviewed by claude-sonnet-5-5; recomputed Phase
+    1j WP7 re-anchor, every stage on claude-sonnet-5-5 (owner decision 3, 2026-11-06);
+    record calibration/phase1j_aera_open_reanchor.json
+  pipeline: all-stages:anthropic/claude-sonnet-5-5
+  reviews_per_anchor: 3
+  p25_ci95:
+  - 5.7
+  - 6.225
