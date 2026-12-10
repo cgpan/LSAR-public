@@ -320,10 +320,17 @@ class LSARPipeline:
                 return calls
             payload = {
                 "n_calls": len(calls),
-                "prompt_tokens": sum(c["prompt_tokens"] for c in calls),
-                "completion_tokens": sum(c["completion_tokens"] for c in calls),
+                "prompt_tokens": sum(c.get("prompt_tokens", 0) for c in calls),
+                "completion_tokens": sum(c.get("completion_tokens", 0) for c in calls),
                 "cached_prompt_tokens": sum(
-                    c["cached_prompt_tokens"] for c in calls
+                    c.get("cached_prompt_tokens", 0) for c in calls
+                ),
+                "cache_read_input_tokens": sum(
+                    c.get("cache_read_input_tokens", c.get("cached_prompt_tokens", 0))
+                    for c in calls
+                ),
+                "cache_creation_input_tokens": sum(
+                    c.get("cache_creation_input_tokens", 0) for c in calls
                 ),
                 "completed": bool(completed),
                 "by_model": {},
@@ -337,20 +344,44 @@ class LSARPipeline:
                 ),
             }
             for c in calls:
+                cache_read = c.get(
+                    "cache_read_input_tokens", c.get("cached_prompt_tokens", 0)
+                )
+                cache_write = c.get("cache_creation_input_tokens", 0)
                 m = payload["by_model"].setdefault(
-                    c["model"], {"n_calls": 0, "prompt_tokens": 0,
-                                 "completion_tokens": 0}
+                    c["model"],
+                    {
+                        "n_calls": 0,
+                        "prompt_tokens": 0,
+                        "completion_tokens": 0,
+                        "cached_prompt_tokens": 0,
+                        "cache_read_input_tokens": 0,
+                        "cache_creation_input_tokens": 0,
+                    },
                 )
                 m["n_calls"] += 1
-                m["prompt_tokens"] += c["prompt_tokens"]
-                m["completion_tokens"] += c["completion_tokens"]
+                m["prompt_tokens"] += c.get("prompt_tokens", 0)
+                m["completion_tokens"] += c.get("completion_tokens", 0)
+                m["cached_prompt_tokens"] += c.get("cached_prompt_tokens", 0)
+                m["cache_read_input_tokens"] += cache_read
+                m["cache_creation_input_tokens"] += cache_write
                 s = payload["by_stage"].setdefault(
                     c.get("stage") or "unlabelled",
-                    {"n_calls": 0, "prompt_tokens": 0, "completion_tokens": 0},
+                    {
+                        "n_calls": 0,
+                        "prompt_tokens": 0,
+                        "completion_tokens": 0,
+                        "cached_prompt_tokens": 0,
+                        "cache_read_input_tokens": 0,
+                        "cache_creation_input_tokens": 0,
+                    },
                 )
                 s["n_calls"] += 1
-                s["prompt_tokens"] += c["prompt_tokens"]
-                s["completion_tokens"] += c["completion_tokens"]
+                s["prompt_tokens"] += c.get("prompt_tokens", 0)
+                s["completion_tokens"] += c.get("completion_tokens", 0)
+                s["cached_prompt_tokens"] += c.get("cached_prompt_tokens", 0)
+                s["cache_read_input_tokens"] += cache_read
+                s["cache_creation_input_tokens"] += cache_write
             (output_dir / "token_usage.json").write_text(
                 _json.dumps(payload, indent=2), encoding="utf-8"
             )

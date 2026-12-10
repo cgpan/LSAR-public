@@ -69,25 +69,39 @@ def _meter(
         if usage is None:
             return
 
-        def _get(*names):
+        def _num(obj: object, *names: str) -> tuple[int, bool]:
             for n in names:
-                v = getattr(usage, n, None)
-                if isinstance(v, (int, float)):
-                    return int(v)
-            return 0
+                v = obj.get(n) if isinstance(obj, dict) else getattr(obj, n, None)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    return int(v), True
+            return 0, False
 
-        cached = _get("prompt_cache_hit_tokens", "cache_read_input_tokens")
-        if not cached:
-            details = getattr(usage, "prompt_tokens_details", None)
+        cache_read, _ = _num(usage, "cache_read_input_tokens", "prompt_cache_hit_tokens")
+        if not cache_read:
+            details = (
+                usage.get("prompt_tokens_details")
+                if isinstance(usage, dict)
+                else getattr(usage, "prompt_tokens_details", None)
+            )
             if details is not None:
-                cached = int(getattr(details, "cached_tokens", 0) or 0)
+                cache_read, _ = _num(details, "cached_tokens")
+        cache_write, _ = _num(usage, "cache_creation_input_tokens")
+        raw_input, has_input = _num(usage, "input_tokens")
+        raw_prompt, has_prompt = _num(usage, "prompt_tokens")
+        if has_input and (not has_prompt or provider in ("anthropic", "minimax")):
+            prompt_tokens = raw_input + cache_read + cache_write
+        else:
+            prompt_tokens = raw_prompt if has_prompt else (raw_input + cache_read + cache_write)
+        completion_tokens, _ = _num(usage, "completion_tokens", "output_tokens")
         _USAGE_LOG.append({
             "provider": provider,
             "model": model,
             "stage": stage or _METER_STAGE,
-            "prompt_tokens": _get("prompt_tokens", "input_tokens"),
-            "completion_tokens": _get("completion_tokens", "output_tokens"),
-            "cached_prompt_tokens": cached,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "cached_prompt_tokens": cache_read,
+            "cache_read_input_tokens": cache_read,
+            "cache_creation_input_tokens": cache_write,
             "stop_reason": None if stop_reason is None else str(stop_reason),
         })
     except Exception:  # noqa: BLE001 - metering is never fatal
@@ -229,20 +243,49 @@ def _is_refusal(stop_reason: object) -> bool:
     return isinstance(stop_reason, str) and stop_reason.lower() == "refusal"
 
 
+def _coalesce_nonempty_blocks(blocks: list[str]) -> list[str]:
+    """Merge empty/whitespace-only segments onto neighbors so every block has text."""
+    parts: list[str] = []
+    leading = ""
+    for raw in blocks:
+        piece = str(raw or "")
+        if piece.strip():
+            if leading:
+                piece = leading + piece
+                leading = ""
+            parts.append(piece)
+        elif parts:
+            parts[-1] += piece
+        else:
+            leading += piece
+    return parts
+
+
 class AnthropicClient:
     """LLM client using Anthropic's Claude API."""
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "claude-sonnet-5-5"):
+    prompt_caching: bool = True
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model: str = "claude-sonnet-5-5",
+        *,
+        prompt_caching: bool = True,
+    ):
         """Initialize the Anthropic client.
 
         Args:
             api_key: Anthropic API key. Falls back to ANTHROPIC_API_KEY env var.
             model: Model identifier to use.
+            prompt_caching: Whether to attach Anthropic cache_control to block 0
+                when prompt_blocks are supplied (Phase 1j T6, default True).
         """
         import anthropic
 
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
         self.model = model
+        self.prompt_caching = bool(prompt_caching)
         self.client = anthropic.Anthropic(api_key=self.api_key)
         #: Set by generate(): the model that actually answered, which a
         #: server-side fallback may not make the same as self.model.
@@ -256,9 +299,30 @@ class AnthropicClient:
         system_prompt: str = "",
         max_tokens: int = 4096,
         temperature: float = 0.3,
+        *,
+        prompt_blocks: Optional[list[str]] = None,
     ) -> str:
         """Generate text using Claude."""
-        messages = [{"role": "user", "content": prompt}]
+        if prompt_blocks is not None:
+            parts = _coalesce_nonempty_blocks(list(prompt_blocks))
+            if parts:
+                content_blocks: list[dict] = []
+                for index, part in enumerate(parts):
+                    block: dict = {"type": "text", "text": part}
+                    if index == 0 and bool(self.prompt_caching):
+                        block["cache_control"] = {"type": "ephemeral"}
+                    content_blocks.append(block)
+                messages: list[dict] = [{"role": "user", "content": content_blocks}]
+            else:
+                fallback_text = "".join(str(item or "") for item in prompt_blocks)
+                messages = [
+                    {
+                        "role": "user",
+                        "content": fallback_text if prompt_blocks else prompt,
+                    }
+                ]
+        else:
+            messages = [{"role": "user", "content": prompt}]
         kwargs = {
             "model": self.model,
             "max_tokens": max_tokens,
@@ -683,7 +747,7 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
     Raises:
         ValueError: If the provider is not supported.
     """
-    llm_config = config.get("llm", {})
+    llm_config = config.get("llm") or {}
     provider = resolve_stage_provider(config, stage)
     model = resolve_stage_model(config, stage)
     if provider == "anthropic":
@@ -691,7 +755,8 @@ def create_llm_client(config: dict, stage: Optional[str] = None) -> LLMClient:
     check_calibration_pin(stage, model, provider)
 
     if provider == "anthropic":
-        return AnthropicClient(model=model)
+        prompt_caching = bool(llm_config.get("prompt_caching", True))
+        return AnthropicClient(model=model, prompt_caching=prompt_caching)
     elif provider == "openai":
         model = model or "gpt-4o"
         return OpenAIClient(model=model)
