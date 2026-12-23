@@ -1,0 +1,40 @@
+venue:
+  abbreviation: PSYCHOLOGICAL_SCIENCE
+  full_name: Psychological Science
+  year: 2026
+  type: journal
+  family: general-psychology
+  publisher: SAGE / APS
+  ranking: Tier-1 Flagship
+format:
+  template: APS Psychological Science Research Article
+  target_words: 5500
+  word_range:
+  - 3500
+  - 8000
+  abstract_max_words: 150
+  pages_include_references: false
+review_process:
+  blind: double_or_single
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: high desk-reject bar; open-science & statistical rigor audit
+  feedback_length: 600-1400 words of theoretical, design, and open-science critique
+topics:
+- high-impact empirical findings of broad theoretical interest across psychology and cognitive/social science
+- experimental, longitudinal, and well-identified large-scale behavioral studies
+journal_expectations:
+- Broad theoretical significance paired with high statistical power, effect-size CIs, and open-science transparency
+- Clear separation of confirmatory/preregistered vs. exploratory tests
+- Zero causal overclaiming from cross-sectional or under-identified observational designs
+qmar_v2:
+  primary_track: empirical
+  supported_tracks:
+  - empirical
+  tier: flagship
+  dimension_floor: 6.5
+  reporting_standard: APS_OpenScience_JARS
+  qmar_calibrated: false
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM gate.

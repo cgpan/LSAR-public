@@ -1,0 +1,56 @@
+venue:
+  abbreviation: RESEARCH_SYNTHESIS_METHODS
+  full_name: Research Synthesis Methods
+  year: 2026
+  type: journal
+  family: synthesis-methodology
+  publisher: Wiley / Society for Research Synthesis Methodology
+  ranking: Tier-1 Flagship
+format:
+  template: APA 7th / Wiley manuscript
+  target_words: 9200
+  word_range:
+  - 7000
+  - 12000
+  abstract_max_words: 250
+  pages_include_references: true
+review_process:
+  blind: double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 700-1500 words of technical statistical and synthesis critique
+topics:
+- statistical methodology for meta-analysis, network meta-analysis, and MASEM
+- dependent effect-size estimation (RVE, CHE, multilevel REML, small-sample Satterthwaite df)
+- publication-bias selection models (Vevea-Hedges, Copas, PET-PEESE, variance-stabilized regressions)
+- neutral ADEMP Monte Carlo simulation benchmarks of evidence-synthesis estimators
+- rigorous exemplar quantitative syntheses illustrating methodological trade-offs
+journal_expectations:
+- Formal statistical estimand and covariance assumptions stated explicitly
+- For simulation studies: full Morris et al. (2019) ADEMP design, justified replications, cell-level MCSEs,
+    and Boulesteix neutrality including non-win regimes
+- For empirical syntheses: PRISMA 2020 transparency, 95% prediction intervals, and multi-method sensitivity
+    battery
+- Reference-package fidelity (e.g., metafor, clubSandwich, netmeta, weightr) verified and reproducible
+- Actionable decision guidance keyed to observable meta-analytic features (K, M, rho, tau, selection severity)
+qmar_v2:
+  primary_track: methodology
+  supported_tracks:
+  - methodology
+  - meta_analysis
+  tier: flagship
+  dimension_floor: 6.5
+  reporting_standard: PRISMA2020_MARS_ADEMP
+  qmar_calibrated: true
+  tau_cutoff: 5.077
+  positive_p50: 5.077
+  n_positive: 6
+  n_negative: 4
+  hard_negative_false_accept_rate: 0.0
+  roc_auc_theta: 0.9167
+  canonical_source: calibration/anchors_qmar_v2.yaml -> venues.RESEARCH_SYNTHESIS_METHODS
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM
+    gate.

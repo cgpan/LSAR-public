@@ -1,0 +1,53 @@
+venue:
+  abbreviation: PSYCHOLOGICAL_BULLETIN
+  full_name: Psychological Bulletin
+  year: 2026
+  type: journal
+  family: research-synthesis
+  publisher: American Psychological Association
+  ranking: Tier-1 Flagship
+format:
+  template: APA 7th manuscript (double-spaced)
+  target_words: 11300
+  word_range:
+  - 8800
+  - 15500
+  abstract_max_words: 250
+  pages_include_references: true
+review_process:
+  blind: masked_optional
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 800-1800 words of rigorous synthesis and theoretical critique
+topics:
+- comprehensive quantitative meta-analysis across psychology and behavioral science
+- multilevel and correlated-hierarchical effects (CHE + CR2 RVE) research synthesis
+- meta-analytic structural equation modeling (TSSEM / MASEM) and network meta-analysis
+- theoretical integration resolving competing psychological mechanisms via moderator tests
+journal_expectations:
+- Must advance psychological theory rather than merely reporting a mechanical statistical pooling
+- Exact PRISMA 2020 and APA MARS flow accounting and verified effect-size coding provenance
+- Principled handling of dependent effect sizes (CHE + CR2 Satterthwaite CIs or multivariate WLS)
+- Mandatory 95% prediction intervals distinguished explicitly from proportional I-squared
+- Multi-method publication-bias triangulation (variance-stabilized Egger, selection models, s-values)
+- Complete comparison against prior landmark reviews and strict ecological-inference discipline
+qmar_v2:
+  primary_track: meta_analysis
+  supported_tracks:
+  - meta_analysis
+  tier: flagship
+  dimension_floor: 6.5
+  reporting_standard: APA_JARS_MARS_PRISMA2020
+  qmar_calibrated: true
+  tau_cutoff: 5.483
+  positive_p50: 5.483
+  n_positive: 6
+  n_negative: 4
+  hard_negative_false_accept_rate: 0.0
+  roc_auc_theta: 0.9583
+  canonical_source: calibration/anchors_qmar_v2.yaml -> venues.PSYCHOLOGICAL_BULLETIN
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM
+    gate.

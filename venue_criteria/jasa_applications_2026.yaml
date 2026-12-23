@@ -1,0 +1,41 @@
+venue:
+  abbreviation: JASA_APPLICATIONS
+  full_name: Journal of the American Statistical Association (Applications and Case Studies)
+  year: 2026
+  type: journal
+  family: flagship-applied-statistics
+  publisher: Taylor & Francis / ASA
+  ranking: Tier-1 Flagship
+format:
+  template: JASA double-spaced manuscript
+  target_words: 9500
+  word_range:
+  - 7000
+  - 12500
+  abstract_max_words: 200
+  pages_include_references: true
+review_process:
+  blind: double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: high desk-reject bar; rigorous revise-and-resubmit
+  feedback_length: 800-1600 words of substantive + statistical critique
+topics:
+- substantive scientific or policy breakthroughs driven by principled, tailored statistical modeling
+- causal inference, hierarchical/spatial-temporal modeling, complex surveys, and uncertainty quantification
+journal_expectations:
+- Must solve a consequential substantive problem where generic off-the-shelf regression fails
+- Formal estimand, identification defense, and thorough sensitivity/falsification analyses
+- Complete ASA Reproducibility standards with exact display-to-analysis consistency
+qmar_v2:
+  primary_track: empirical
+  supported_tracks:
+  - empirical
+  - methodology
+  tier: flagship
+  dimension_floor: 6.5
+  reporting_standard: ASA_Reproducibility_JARS
+  qmar_calibrated: false
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM gate.

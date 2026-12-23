@@ -1,11 +1,11 @@
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.backends._legacy:_Backend"
+build-backend = "setuptools.build_meta"
 
 [project]
-name = "lsar"
-version = "0.4.0"
-description = "Learning Science Auto-Reviewer — automated paper review for AIED, EDM, L@S, LAK"
+name = "qmar"
+version = "2.0.0"
+description = "Quantitative Methods Auto-Reviewer (QMAR) - strict, specificity-calibrated gatekeeper for empirical, methodological, and meta-analytic research"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -27,6 +27,8 @@ dependencies = [
     "arxiv>=2.1.0",
     "semanticscholar>=0.8.0",
     "fpdf2>=2.8.0",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
 ]
 
 [project.urls]
@@ -42,7 +44,11 @@ dev = [
 ]
 
 [project.scripts]
+qmar = "qmar.cli:main"
 lsar = "lsar.pipeline:main"
+
+[tool.setuptools.packages.find]
+include = ["qmar*", "lsar*"]
 
 [tool.ruff]
 line-length = 100
@@ -50,6 +56,7 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

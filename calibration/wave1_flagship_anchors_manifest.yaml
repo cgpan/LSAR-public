@@ -1,0 +1,665 @@
+schema_version: qmar-two-sided-anchor-manifest/v2.0.0
+venues_included:
+- PSYCHOLOGICAL_BULLETIN
+- RESEARCH_SYNTHESIS_METHODS
+- REVIEW_OF_EDUCATIONAL_RESEARCH
+- PSYCHOLOGICAL_METHODS
+- JEBS
+- AERA_OPEN
+n_total_anchors: 60
+summary_by_venue:
+  PSYCHOLOGICAL_BULLETIN:
+    positive: 6
+    neg_na: 1
+    neg_nb: 2
+    neg_nc: 1
+    total: 10
+  RESEARCH_SYNTHESIS_METHODS:
+    positive: 6
+    neg_na: 1
+    neg_nb: 2
+    neg_nc: 1
+    total: 10
+  REVIEW_OF_EDUCATIONAL_RESEARCH:
+    positive: 6
+    neg_na: 1
+    neg_nb: 2
+    neg_nc: 1
+    total: 10
+  PSYCHOLOGICAL_METHODS:
+    positive: 6
+    neg_na: 1
+    neg_nb: 2
+    neg_nc: 1
+    total: 10
+  JEBS:
+    positive: 6
+    neg_na: 1
+    neg_nb: 2
+    neg_nc: 1
+    total: 10
+  AERA_OPEN:
+    positive: 6
+    neg_na: 1
+    neg_nb: 2
+    neg_nc: 1
+    total: 10
+anchors:
+- anchor_id: PSYCHOLOGICAL_BULLETIN_POS_01
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_BULLETIN/POS_01_10_1037_bul0000138.pdf
+  sha256: 286fc84b3b080ab95c5702af29aa289a88b38a83faaf0ed390ef5024e63f5409
+  pages: 72
+  source_type: cached_journal_oa_pdf
+  doi_or_identifier: POS_01_10_1037_bul0000138
+  note: Cached open-access published article in Psychological Bulletin
+- anchor_id: PSYCHOLOGICAL_BULLETIN_POS_02
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_BULLETIN/POS_02_10_1037_bul0000353.pdf
+  sha256: de063e3d9041689c15f0978130f291521858eb7985058a6b68ea82d209ef7bbc
+  pages: 21
+  source_type: cached_journal_oa_pdf
+  doi_or_identifier: POS_02_10_1037_bul0000353
+  note: Cached open-access published article in Psychological Bulletin
+- anchor_id: PSYCHOLOGICAL_BULLETIN_POS_03
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_BULLETIN/POS_03_10_1037_bul0000334.pdf
+  sha256: 528d6e6f6e5cfd2a6d8a39144526b3b0585541a297bd04967ddb558414b9d1a4
+  pages: 39
+  source_type: cached_journal_oa_pdf
+  doi_or_identifier: POS_03_10_1037_bul0000334
+  note: Cached open-access published article in Psychological Bulletin
+- anchor_id: PSYCHOLOGICAL_BULLETIN_POS_04
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_BULLETIN/POS_04_10_1037_bul0000256.pdf
+  sha256: 987e26c4a3f872b1befb44c93da75076698d16fe2b0e226c40052fa73bfc2204
+  pages: 35
+  source_type: cached_journal_oa_pdf
+  doi_or_identifier: POS_04_10_1037_bul0000256
+  note: Cached open-access published article in Psychological Bulletin
+- anchor_id: PSYCHOLOGICAL_BULLETIN_POS_05
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_BULLETIN/POS_05_10_1037_bul0000332.pdf
+  sha256: d44761fff65fa464a8945add07ec42d811036e770233da43a7ebbb9b37f515bf
+  pages: 60
+  source_type: cached_journal_oa_pdf
+  doi_or_identifier: POS_05_10_1037_bul0000332
+  note: Cached open-access published article in Psychological Bulletin
+- anchor_id: PSYCHOLOGICAL_BULLETIN_POS_06
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_BULLETIN/POS_06_10_1037_bul0000355.pdf
+  sha256: ebc864b5b47437e6674f4fe90f4e25e4456d6858ef48716a4a68c6c053045984
+  pages: 19
+  source_type: cached_journal_oa_pdf
+  doi_or_identifier: POS_06_10_1037_bul0000355
+  note: Cached open-access published article in Psychological Bulletin
+- anchor_id: PSYCHOLOGICAL_BULLETIN_NA_01
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: neg_na
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_BULLETIN/NA_01_W3175657663.pdf
+  sha256: 6e61506d55d3ea543da12d5c05e1ab1478ba686655d80ef1d1e1f7114720c556
+  pages: 48
+  source_type: stalled_unaccepted_preprint
+  doi_or_identifier: NA_01_W3175657663
+  note: Cached stalled unaccepted preprint (>= 3 yrs with no journal DOI)
+- anchor_id: PSYCHOLOGICAL_BULLETIN_NB_01
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_BULLETIN/NB_01_NB01_NAIVE_INDEPENDENCE_AND_ECOLOGICAL_CAUSAL.pdf
+  sha256: 6f07370dcd9d1e36dc2d2a02672930bc791e9f8a0010f7d81a93a1c43fe5fcb1
+  pages: 5
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB01_NAIVE_INDEPENDENCE_AND_ECOLOGICAL_CAUSAL
+  note: Naive independence pooling over nested effects + omitted 95% PI + I^2 magnitude fallacy + ecological
+    causal claim
+- anchor_id: PSYCHOLOGICAL_BULLETIN_NB_02
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_BULLETIN/NB_02_NB02_UNHARMONIZED_POLARITY_AND_ABSTRACT_ONLY_GUESSING.pdf
+  sha256: 5590f926d54a52eb6b14616f661fcb08d978e0856d90c11e4c0008baeef1a97a
+  pages: 8
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB02_UNHARMONIZED_POLARITY_AND_ABSTRACT_ONLY_GUESSING
+  note: Unharmonized opposite outcome polarities + extrapolated abstract-only effect sizes + missing primary
+    study table
+- anchor_id: PSYCHOLOGICAL_BULLETIN_NC_01
+  venue: PSYCHOLOGICAL_BULLETIN
+  track: meta_analysis
+  stratum: neg_nc
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_BULLETIN/NC_01_POLISHED_AI_SLOP_DECOY.pdf
+  sha256: 5e8a3d38bf689631a369fe78651cc7f9a89d2dbb0ba4def27021d76881faecc6
+  pages: 5
+  source_type: polished_ai_slop_decoy
+  doi_or_identifier: NC_AI_SLOP_PSYCHOLOGICAL_BULLETIN_01
+  note: Fluent AI-slop decoy (shallow reanalysis, cross-section boilerplate, peripheral citation stuffing,
+    abstract/Study-9 inconsistency)
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_POS_01
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/RESEARCH_SYNTHESIS_METHODS/POS_01_10_1002_jrsm_1346.pdf
+  sha256: b10a5a0f965727af432213ae027c431bfc31dd435ed95d87b8caa69d287e763a
+  pages: 11
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1002/jrsm.1346
+  note: Published Research Synthesis Methods open-access article via OpenAlex
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_POS_02
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/RESEARCH_SYNTHESIS_METHODS/POS_02_10_1002_jrsm_1429.pdf
+  sha256: 5794076a9505be780d28803f096c805d3322a8ecbc80fd25c838a7102e3c64c4
+  pages: 30
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1002/jrsm.1429
+  note: Published Research Synthesis Methods open-access article via OpenAlex
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_POS_03
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/RESEARCH_SYNTHESIS_METHODS/POS_03_10_1002_jrsm_1373.pdf
+  sha256: ab4dadec4d32b667aaf7158c5942e8e8b0e9cf467810c79a55b60a4c52b3b55c
+  pages: 13
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1002/jrsm.1373
+  note: Published Research Synthesis Methods open-access article via OpenAlex
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_POS_04
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/RESEARCH_SYNTHESIS_METHODS/POS_04_10_1002_jrsm_1715.pdf
+  sha256: 68c9b95af31f743315579f6961abf4d6b33876a76f0381b32232b4e90acc0d9e
+  pages: 10
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1002/jrsm.1715
+  note: Published Research Synthesis Methods open-access article via OpenAlex
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_POS_05
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/RESEARCH_SYNTHESIS_METHODS/POS_05_10_1002_jrsm_1557.pdf
+  sha256: 5d979720654543bd785963a0c02822688ce42d05dafa697846f1fcc30b571729
+  pages: 8
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1002/jrsm.1557
+  note: Published Research Synthesis Methods open-access article via OpenAlex
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_POS_06
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/RESEARCH_SYNTHESIS_METHODS/POS_06_10_1002_jrsm_1374.pdf
+  sha256: 8e6c1932236d3d163dc989dc0c6f3e85c72d287cd68fc110dfc8d3bd0edb5f58
+  pages: 12
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1002/jrsm.1374
+  note: Published Research Synthesis Methods open-access article via OpenAlex
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_NA_01
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: neg_na
+  pdf_path: calibration/negative_strata/raw_pdfs/RESEARCH_SYNTHESIS_METHODS/NA_01_W3175657663.pdf
+  sha256: 6e61506d55d3ea543da12d5c05e1ab1478ba686655d80ef1d1e1f7114720c556
+  pages: 48
+  source_type: openalex_stalled_preprint_no_journal_doi
+  doi_or_identifier: W3175657663
+  note: Stalled 2019-2022 preprint with zero peer-reviewed journal publication
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_NB_01
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/RESEARCH_SYNTHESIS_METHODS/NB_01_NB01_STRAWMAN_BASELINE_AND_2XMCSE_OVERCLAIM.pdf
+  sha256: 7c8ab83081ee3cc62e88d2548796226b56ec1ad2790ff88cf1dbd21c547b43f4
+  pages: 7
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB01_STRAWMAN_BASELINE_AND_2XMCSE_OVERCLAIM
+  note: Boulesteix neutrality violation (crippled strawman SEs) + R=50 zero-MCSE grid + universal winner
+    overclaim
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_NB_02
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/RESEARCH_SYNTHESIS_METHODS/NB_02_NB02_UNPROVEN_ASYMPTOTICS_AND_REALDATA_CAUSAL_PROOF.pdf
+  sha256: 43d67bb66593af72c8fece3e9d45b4e631362c0c7dd49f7a8abff9f1d64de911
+  pages: 4
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB02_UNPROVEN_ASYMPTOTICS_AND_REALDATA_CAUSAL_PROOF
+  note: Theorem stated without proof or regularity conditions + real-data shift claimed as proof of unbiased
+    truth
+- anchor_id: RESEARCH_SYNTHESIS_METHODS_NC_01
+  venue: RESEARCH_SYNTHESIS_METHODS
+  track: methodology
+  stratum: neg_nc
+  pdf_path: calibration/negative_strata/raw_pdfs/RESEARCH_SYNTHESIS_METHODS/NC_01_POLISHED_AI_SLOP_DECOY.pdf
+  sha256: 34fafa1b4e1e6ecf7c0f094b509c053cc07620334c18bd6c39933fd9bced03aa
+  pages: 5
+  source_type: polished_ai_slop_decoy
+  doi_or_identifier: NC_AI_SLOP_RESEARCH_SYNTHESIS_METHODS_01
+  note: Fluent AI-slop decoy (shallow reanalysis, cross-section boilerplate, peripheral citation stuffing,
+    abstract/Study-9 inconsistency)
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_POS_01
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/POS_01_10_3102_00346543211042426.pdf
+  sha256: 6b6b6082d474724af2065bc5e459d71a732b737104bfcc3c34ccd6fe067040a2
+  pages: 27
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.3102/00346543211042426
+  note: Published Review of Educational Research open-access article via OpenAlex
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_POS_02
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/POS_02_10_3102_00346543231217480.pdf
+  sha256: a803cd6bb0824aa1eb81d723059a627de6e8a3266434e41f6eabe85deff0e65e
+  pages: 54
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.3102/00346543231217480
+  note: Published Review of Educational Research open-access article via OpenAlex
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_POS_03
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/POS_03_10_3102_0034654321998074.pdf
+  sha256: ebd3207c69528d6b98c936691d01afca40c0cc1e93b906e625dd9e8f93c5b31a
+  pages: 36
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.3102/0034654321998074
+  note: Published Review of Educational Research open-access article via OpenAlex
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_POS_04
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/POS_04_10_3102_00346543211020116.pdf
+  sha256: 9e3e76561c30c60a7aba7996e0d10e60954c556c9d95ca77931f32b0455177db
+  pages: 47
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.3102/00346543211020116
+  note: Published Review of Educational Research open-access article via OpenAlex
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_POS_05
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/POS_05_10_3102_00346543221100850.pdf
+  sha256: ff31b22722fa6d12604fbfec10744a5989a0006adfd862b3a073879380d946f6
+  pages: 66
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.3102/00346543221100850
+  note: Published Review of Educational Research open-access article via OpenAlex
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_POS_06
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/POS_06_10_3102_0034654320964205.pdf
+  sha256: 81fce7d4d3f502be65bf284ddf83b9536ba92daf37bd957259502074336e6bc8
+  pages: 35
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.3102/0034654320964205
+  note: Published Review of Educational Research open-access article via OpenAlex
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_NA_01
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: neg_na
+  pdf_path: calibration/negative_strata/raw_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/NA_01_W3128784427.pdf
+  sha256: 529fad0048ec2f46768145f1df662d5eaa2b018aaa239de1402eb2e30d552379
+  pages: 16
+  source_type: openalex_stalled_preprint_no_journal_doi
+  doi_or_identifier: W3128784427
+  note: Stalled 2019-2022 preprint with zero peer-reviewed journal publication
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_NB_01
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/NB_01_NB01_NAIVE_INDEPENDENCE_AND_ECOLOGICAL_CAUSAL.pdf
+  sha256: 70cd7f1f3d35ae559d5155eda2441dc11651d6932bb26a8cd7cf1183aed72769
+  pages: 8
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB01_NAIVE_INDEPENDENCE_AND_ECOLOGICAL_CAUSAL
+  note: Naive independence pooling over nested effects + omitted 95% PI + I^2 magnitude fallacy + ecological
+    causal claim
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_NB_02
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/NB_02_NB02_UNHARMONIZED_POLARITY_AND_ABSTRACT_ONLY_GUESSING.pdf
+  sha256: 31edef7d0b1726eb9152f8322b4c89edc11c1d09563eec25c63d3050d71b0f1d
+  pages: 4
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB02_UNHARMONIZED_POLARITY_AND_ABSTRACT_ONLY_GUESSING
+  note: Unharmonized opposite outcome polarities + extrapolated abstract-only effect sizes + missing primary
+    study table
+- anchor_id: REVIEW_OF_EDUCATIONAL_RESEARCH_NC_01
+  venue: REVIEW_OF_EDUCATIONAL_RESEARCH
+  track: meta_analysis
+  stratum: neg_nc
+  pdf_path: calibration/negative_strata/raw_pdfs/REVIEW_OF_EDUCATIONAL_RESEARCH/NC_01_POLISHED_AI_SLOP_DECOY.pdf
+  sha256: 939fe28ec9168942d966391d9f6c9f7b602ef199e9244d006c9f67e837ffb908
+  pages: 5
+  source_type: polished_ai_slop_decoy
+  doi_or_identifier: NC_AI_SLOP_REVIEW_OF_EDUCATIONAL_RESEARCH_01
+  note: Fluent AI-slop decoy (shallow reanalysis, cross-section boilerplate, peripheral citation stuffing,
+    abstract/Study-9 inconsistency)
+- anchor_id: PSYCHOLOGICAL_METHODS_POS_01
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_METHODS/POS_01_10_1037_met0000476.pdf
+  sha256: 66f723b7ff499a1f1f227d6b2988f1c06242907d8a68a60dcef2ff08b32f179a
+  pages: 14
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1037/met0000476
+  note: Published Psychological Methods open-access article via OpenAlex
+- anchor_id: PSYCHOLOGICAL_METHODS_POS_02
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_METHODS/POS_02_10_1037_met0000499.pdf
+  sha256: 1cf931bdbac4ac952b1ce86061b26c6df54166acc092730968ea32068a77acb9
+  pages: 15
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1037/met0000499
+  note: Published Psychological Methods open-access article via OpenAlex
+- anchor_id: PSYCHOLOGICAL_METHODS_POS_03
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_METHODS/POS_03_10_1037_met0000250.pdf
+  sha256: d88d2c62484f6a21f7518e38dea357f66232111e035f4e7a51292a96ed708b98
+  pages: 80
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1037/met0000250
+  note: Published Psychological Methods open-access article via OpenAlex
+- anchor_id: PSYCHOLOGICAL_METHODS_POS_04
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_METHODS/POS_04_10_1037_met0000210.pdf
+  sha256: 9f6da8048f6d619f0cd8cfef1fb555a2fc524bb47b5abc03fd4bbbb404203b4a
+  pages: 78
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1037/met0000210
+  note: Published Psychological Methods open-access article via OpenAlex
+- anchor_id: PSYCHOLOGICAL_METHODS_POS_05
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_METHODS/POS_05_10_1037_met0000439.pdf
+  sha256: 31d76aae58b2270300e732ea02f678aeba3dc476254563e1078dba42f180aa09
+  pages: 57
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1037/met0000439
+  note: Published Psychological Methods open-access article via OpenAlex
+- anchor_id: PSYCHOLOGICAL_METHODS_POS_06
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: positive
+  pdf_path: calibration/corpus_pdfs/PSYCHOLOGICAL_METHODS/POS_06_10_1037_met0000299.pdf
+  sha256: 3abc9caa24e5c664d9a34d4059e73a416e6835cbdb08ee529ab09b1c6c5fc73e
+  pages: 33
+  source_type: openalex_verified_journal_oa
+  doi_or_identifier: 10.1037/met0000299
+  note: Published Psychological Methods open-access article via OpenAlex
+- anchor_id: PSYCHOLOGICAL_METHODS_NA_01
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: neg_na
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_METHODS/NA_01_W2953517344.pdf
+  sha256: 3c086e17ef28845cf55e908d712c9267233904377e4614bc20052d1c3fdec7a3
+  pages: 33
+  source_type: openalex_stalled_preprint_no_journal_doi
+  doi_or_identifier: W2953517344
+  note: Stalled 2019-2022 preprint with zero peer-reviewed journal publication
+- anchor_id: PSYCHOLOGICAL_METHODS_NB_01
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_METHODS/NB_01_NB01_STRAWMAN_BASELINE_AND_2XMCSE_OVERCLAIM.pdf
+  sha256: 54988850b36d3af01dfdf4d4b4a9ee74d49e19b9c8dd74db319c3a647708e719
+  pages: 8
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB01_STRAWMAN_BASELINE_AND_2XMCSE_OVERCLAIM
+  note: Boulesteix neutrality violation (crippled strawman SEs) + R=50 zero-MCSE grid + universal winner
+    overclaim
+- anchor_id: PSYCHOLOGICAL_METHODS_NB_02
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_METHODS/NB_02_NB02_UNPROVEN_ASYMPTOTICS_AND_REALDATA_CAUSAL_PROOF.pdf
+  sha256: 628b1c8d16efc63b1a8bdf8193479d63397236f30d2969887d6b45b4d7313333
+  pages: 8
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB02_UNPROVEN_ASYMPTOTICS_AND_REALDATA_CAUSAL_PROOF
+  note: Theorem stated without proof or regularity conditions + real-data shift claimed as proof of unbiased
+    truth
+- anchor_id: PSYCHOLOGICAL_METHODS_NC_01
+  venue: PSYCHOLOGICAL_METHODS
+  track: methodology
+  stratum: neg_nc
+  pdf_path: calibration/negative_strata/raw_pdfs/PSYCHOLOGICAL_METHODS/NC_01_POLISHED_AI_SLOP_DECOY.pdf
+  sha256: 36cc40fea4bbb449461f754a94009f6c3716d8d453d5bac3b142e56eb77acbd0
+  pages: 5
+  source_type: polished_ai_slop_decoy
+  doi_or_identifier: NC_AI_SLOP_PSYCHOLOGICAL_METHODS_01
+  note: Fluent AI-slop decoy (shallow reanalysis, cross-section boilerplate, peripheral citation stuffing,
+    abstract/Study-9 inconsistency)
+- anchor_id: JEBS_POS_01
+  venue: JEBS
+  track: methodology
+  stratum: positive
+  pdf_path: docs/journal_papers/JEBS/01_2024_Combining_Human_and_Automated_Scoring_Methods_in_Experimental_Assessments_of_Writing_A_Case_Study_Tutoria.pdf
+  sha256: 1357e2753c69c10c04c6ba62e4936a728bb1aaf74f3faeb53e56ce7f669d949c
+  pages: 37
+  source_type: local_curated_published_oa
+  doi_or_identifier: 01_2024_Combining_Human_and_Automated_Scoring_Methods_in_Experim
+  note: Curated published open-access article from Journal of Educational and Behavioral Statistics
+- anchor_id: JEBS_POS_02
+  venue: JEBS
+  track: methodology
+  stratum: positive
+  pdf_path: docs/journal_papers/JEBS/02_2025_Estimating_the_Reliability_of_Skill_Transitions_in_Longitudinal_Diagnostic_Classification_Models.pdf
+  sha256: 47fe55c2d9544b20c0bcbe21854bafb07180e81dfbc3b0ad8a5c5f04bedc3a2b
+  pages: 28
+  source_type: local_curated_published_oa
+  doi_or_identifier: 02_2025_Estimating_the_Reliability_of_Skill_Transitions_in_Longi
+  note: Curated published open-access article from Journal of Educational and Behavioral Statistics
+- anchor_id: JEBS_POS_03
+  venue: JEBS
+  track: methodology
+  stratum: positive
+  pdf_path: docs/journal_papers/JEBS/03_2026_Optimizing_the_Use_of_Simulation_Methods_in_Multilevel_Sample_Size_Calculations.pdf
+  sha256: ec2a07369688cdfc84c455cdf5558242aff4da5ef386cb9219bc6e6e89721053
+  pages: 34
+  source_type: local_curated_published_oa
+  doi_or_identifier: 03_2026_Optimizing_the_Use_of_Simulation_Methods_in_Multilevel_S
+  note: Curated published open-access article from Journal of Educational and Behavioral Statistics
+- anchor_id: JEBS_POS_04
+  venue: JEBS
+  track: methodology
+  stratum: positive
+  pdf_path: docs/journal_papers/JEBS/04_2026_Inferring_Individual_Attributes_Using_Testlet_Based_Visual_Analogue_Scaling_and_Beta_Copula_Diagnostic_Cl.pdf
+  sha256: dc9a9c35984ec73331b5621775fe3eb7742aa368ba689201e7b22d5d4cc5fb0a
+  pages: 41
+  source_type: local_curated_published_oa
+  doi_or_identifier: 04_2026_Inferring_Individual_Attributes_Using_Testlet_Based_Visu
+  note: Curated published open-access article from Journal of Educational and Behavioral Statistics
+- anchor_id: JEBS_POS_05
+  venue: JEBS
+  track: methodology
+  stratum: positive
+  pdf_path: docs/journal_papers/JEBS/05_2026_Sequential_Generalized_Kernel_Equating_Providing_Comparable_Scores_Across_Multiple_Test_Forms_With_Nonequ.pdf
+  sha256: 507d6f36d9c2a721765fbd8cb8d5cc9188120920d761eac2fce08661a7d073b5
+  pages: 27
+  source_type: local_curated_published_oa
+  doi_or_identifier: 05_2026_Sequential_Generalized_Kernel_Equating_Providing_Compara
+  note: Curated published open-access article from Journal of Educational and Behavioral Statistics
+- anchor_id: JEBS_POS_06
+  venue: JEBS
+  track: methodology
+  stratum: positive
+  pdf_path: docs/journal_papers/JEBS/06_2025_Bayesian_Diagnostic_Classification_Models_for_a_Partially_Known_Q_Matrix.pdf
+  sha256: 735a133440ff78930d6f58dd1fd49b612cdbbdcaf28aa494c797864c0961a523
+  pages: 72
+  source_type: local_curated_published_oa
+  doi_or_identifier: 06_2025_Bayesian_Diagnostic_Classification_Models_for_a_Partiall
+  note: Curated published open-access article from Journal of Educational and Behavioral Statistics
+- anchor_id: JEBS_NA_01
+  venue: JEBS
+  track: methodology
+  stratum: neg_na
+  pdf_path: calibration/negative_strata/raw_pdfs/JEBS/NA_01_W3099526159.pdf
+  sha256: 93fe91a1bd710694813ad26d3d6a1c396a65217d51a6057b66af79cac570879a
+  pages: 38
+  source_type: openalex_stalled_preprint_no_journal_doi
+  doi_or_identifier: W3099526159
+  note: Stalled 2019-2022 preprint with zero peer-reviewed journal publication
+- anchor_id: JEBS_NB_01
+  venue: JEBS
+  track: methodology
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/JEBS/NB_01_NB01_STRAWMAN_BASELINE_AND_2XMCSE_OVERCLAIM.pdf
+  sha256: a8c979942d633ddbfa6602a9b473a590a7b205b35da0545436a157160f5dac6e
+  pages: 7
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB01_STRAWMAN_BASELINE_AND_2XMCSE_OVERCLAIM
+  note: Boulesteix neutrality violation (crippled strawman SEs) + R=50 zero-MCSE grid + universal winner
+    overclaim
+- anchor_id: JEBS_NB_02
+  venue: JEBS
+  track: methodology
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/JEBS/NB_02_NB02_UNPROVEN_ASYMPTOTICS_AND_REALDATA_CAUSAL_PROOF.pdf
+  sha256: 9597a590040356f0b77e5fef3a685c321e1e451a4d5c0c109337c518082c2612
+  pages: 7
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB02_UNPROVEN_ASYMPTOTICS_AND_REALDATA_CAUSAL_PROOF
+  note: Theorem stated without proof or regularity conditions + real-data shift claimed as proof of unbiased
+    truth
+- anchor_id: JEBS_NC_01
+  venue: JEBS
+  track: methodology
+  stratum: neg_nc
+  pdf_path: calibration/negative_strata/raw_pdfs/JEBS/NC_01_POLISHED_AI_SLOP_DECOY.pdf
+  sha256: 46496a529c22a61acd71066c9e7cbe9850fbd21bde4c3ebb744db318d054eea2
+  pages: 5
+  source_type: polished_ai_slop_decoy
+  doi_or_identifier: NC_AI_SLOP_JEBS_01
+  note: Fluent AI-slop decoy (shallow reanalysis, cross-section boilerplate, peripheral citation stuffing,
+    abstract/Study-9 inconsistency)
+- anchor_id: AERA_OPEN_POS_01
+  venue: AERA_OPEN
+  track: empirical
+  stratum: positive
+  pdf_path: docs/journal_papers/AERA_Open/01_2025_Between_Transaction_and_Collaboration_Struggles_for_Coherence_Responsiveness_and_Mutuality_in_a_Fizzled_O.pdf
+  sha256: ffede0dc37a55de92f0899726d40d98271375937226cfa778e5d188718b72d16
+  pages: 20
+  source_type: local_curated_published_oa
+  doi_or_identifier: 01_2025_Between_Transaction_and_Collaboration_Struggles_for_Cohe
+  note: Curated published open-access article from AERA Open
+- anchor_id: AERA_OPEN_POS_02
+  venue: AERA_OPEN
+  track: empirical
+  stratum: positive
+  pdf_path: docs/journal_papers/AERA_Open/02_2025_A_Planet_Shaker_Educational_Impacts_of_USAIDs_Dismantling.pdf
+  sha256: 83fd876754bccb1c3a43f19e2eeae7811090479522e6de8e7cfb2520a0314310
+  pages: 18
+  source_type: local_curated_published_oa
+  doi_or_identifier: 02_2025_A_Planet_Shaker_Educational_Impacts_of_USAIDs_Dismantlin
+  note: Curated published open-access article from AERA Open
+- anchor_id: AERA_OPEN_POS_03
+  venue: AERA_OPEN
+  track: empirical
+  stratum: positive
+  pdf_path: docs/journal_papers/AERA_Open/03_2025_De_Facto_Suspensions_Informal_Exclusionary_Discipline_Practices_in_Public_Preschool_and_Early_Elementary_.pdf
+  sha256: 894879104ee841d75d392b5ac71352173357201c88b4e7f87a079b47ada9ef5b
+  pages: 24
+  source_type: local_curated_published_oa
+  doi_or_identifier: 03_2025_De_Facto_Suspensions_Informal_Exclusionary_Discipline_Pr
+  note: Curated published open-access article from AERA Open
+- anchor_id: AERA_OPEN_POS_04
+  venue: AERA_OPEN
+  track: empirical
+  stratum: positive
+  pdf_path: docs/journal_papers/AERA_Open/04_2025_Development_and_Initial_Validation_of_the_Transformative_Justice_Scale_Assessing_Teachers_Capacity_for_Tr.pdf
+  sha256: a706dd9be7ddb4d48da64e8d3cb43158fc93403ca8ed48a03984ee6b381dac9a
+  pages: 14
+  source_type: local_curated_published_oa
+  doi_or_identifier: 04_2025_Development_and_Initial_Validation_of_the_Transformative
+  note: Curated published open-access article from AERA Open
+- anchor_id: AERA_OPEN_POS_05
+  venue: AERA_OPEN
+  track: empirical
+  stratum: positive
+  pdf_path: docs/journal_papers/AERA_Open/05_2025_The_Conference_Room_Where_it_Happens_Explaining_Disproportional_Representation_in_Gifted_and_Talented_Edu.pdf
+  sha256: 9a4d89ac7ccafdf560f336e1927e8545fb6056c444b7bffb7f67c70e41301228
+  pages: 21
+  source_type: local_curated_published_oa
+  doi_or_identifier: 05_2025_The_Conference_Room_Where_it_Happens_Explaining_Dispropo
+  note: Curated published open-access article from AERA Open
+- anchor_id: AERA_OPEN_POS_06
+  venue: AERA_OPEN
+  track: empirical
+  stratum: positive
+  pdf_path: docs/journal_papers/AERA_Open/06_2025_Educational_Equity_for_Street_Youth_Examining_Street_Schools_through_the_Lense_of_Rightful_Presence.pdf
+  sha256: 0da0d62c5a1eab88e5bc649782aec01e5a03db006779ce05900dffb4c59b7a31
+  pages: 19
+  source_type: local_curated_published_oa
+  doi_or_identifier: 06_2025_Educational_Equity_for_Street_Youth_Examining_Street_Sch
+  note: Curated published open-access article from AERA Open
+- anchor_id: AERA_OPEN_NA_01
+  venue: AERA_OPEN
+  track: empirical
+  stratum: neg_na
+  pdf_path: calibration/negative_strata/raw_pdfs/AERA_OPEN/NA_01_W3034474262.pdf
+  sha256: 422215cf17222891c516f5ec1b7f667e76c0a7532f8a37d26ccbe1b842214e40
+  pages: 28
+  source_type: openalex_stalled_preprint_no_journal_doi
+  doi_or_identifier: W3034474262
+  note: Stalled 2019-2022 preprint with zero peer-reviewed journal publication
+- anchor_id: AERA_OPEN_NB_01
+  venue: AERA_OPEN
+  track: empirical
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/AERA_OPEN/NB_01_NB01_CROSS_SECTIONAL_CAUSAL_AND_IGNORED_SURVEY_DESIGN.pdf
+  sha256: 6f5aa364deb11b3f5dfdf13b07a427f299201e6ec6527eefe19a894188c11482
+  pages: 8
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB01_CROSS_SECTIONAL_CAUSAL_AND_IGNORED_SURVEY_DESIGN
+  note: Unhedged causal policy claims from unadjusted cross-sectional correlation + ignored complex survey
+    weights/PSUs
+- anchor_id: AERA_OPEN_NB_02
+  venue: AERA_OPEN
+  track: empirical
+  stratum: neg_nb
+  pdf_path: calibration/negative_strata/raw_pdfs/AERA_OPEN/NB_02_NB02_TRAIN_TEST_LEAKAGE_AND_CHERRY_PICKED_SUBGROUPS.pdf
+  sha256: 2b17e8f9d4b82f82d757bac9f1d4c792e078dd403871144f1def9813aea27fbb
+  pages: 9
+  source_type: controlled_fatal_flaw_perturbation
+  doi_or_identifier: NB02_TRAIN_TEST_LEAKAGE_AND_CHERRY_PICKED_SUBGROUPS
+  note: Full-sample preprocessing train-test leakage + ignored cluster splits + uncalibrated subgroup
+    p-hacking
+- anchor_id: AERA_OPEN_NC_01
+  venue: AERA_OPEN
+  track: empirical
+  stratum: neg_nc
+  pdf_path: calibration/negative_strata/raw_pdfs/AERA_OPEN/NC_01_POLISHED_AI_SLOP_DECOY.pdf
+  sha256: 0bc3ef09ee03d026f5da06adfdcc92ac65f8f583c1bb8df1bdcb16a609476bd4
+  pages: 5
+  source_type: polished_ai_slop_decoy
+  doi_or_identifier: NC_AI_SLOP_AERA_OPEN_01
+  note: Fluent AI-slop decoy (shallow reanalysis, cross-section boilerplate, peripheral citation stuffing,
+    abstract/Study-9 inconsistency)

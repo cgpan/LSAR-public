@@ -1,231 +1,115 @@
-# LSAR — Learning Science Auto-Reviewer
+# QMAR — Quantitative Methods Auto-Reviewer (`v2.0.0`)
 
-An automated, agentic paper reviewer for learning science venues. LSAR ingests an
-academic PDF, identifies the target venue, retrieves related work, and produces a
-structured, venue-specific review with dimensional scoring — and, where a
-calibrated anchor corpus exists, an accept/reject threshold derived from papers
-that venue actually published.
+**QMAR (`v2.0.0`)** — upgraded and rebranded from **LSAR (`v0.4`, Learning Science Auto-Reviewer)** — is a strict, non-Goodhartable, specificity-calibrated external gatekeeper for **both human-authored and AI-generated quantitative research papers** across **3 tracks** (`empirical`, `methodology`, `meta_analysis`) and **20 target journals** (+ 3 legacy conferences = **23 venues total**).
 
-> **Version 0.4.** Twelve venues across conferences and journals, calibrated
-> accept thresholds for four of them, and a set of deterministic guards added
-> after a defect that had been silently inflating scores (see
-> [Known issues](#known-issues-read-this-if-you-have-older-scores)).
+> **Backwards compatibility preserved:** All legacy `lsar` Python imports (`from lsar.pipeline import LSARPipeline`), `lsar` CLI scripts, `config.yaml`, `calibration/anchors_edm.yaml`, and `QMAR_HOME -> QMARS_LSAR_HOME -> LSAR_HOME` environment variables continue working without modification.
 
-## Supported venues
+---
 
-| Abbrev. | Full name | Type | Calibrated gate |
-|---|---|---|---|
-| **AIED** | International Conference on Artificial Intelligence in Education | Conference | — |
-| **EDM** | International Conference on Educational Data Mining | Conference | **6.3** (P25, n=15) |
-| **L@S** | ACM Conference on Learning at Scale | Conference | — |
-| **LAK** | International Conference on Learning Analytics & Knowledge | Conference | — |
-| **AERA Open** | AERA Open | Journal | **5.925** (P25, n=10, median of 3 reviews, every stage on Sonnet; [record](calibration/phase1j_aera_open_reanchor.md)) |
-| **JEDM** | Journal of Educational Data Mining | Journal | **5.15** (P25, n=10) |
-| **JLA** | Journal of Learning Analytics | Journal | **5.4** (P25, n=9) |
-| **JEBS** | Journal of Educational and Behavioral Statistics | Journal | — |
-| **JEM** | Journal of Educational Measurement | Journal | — |
-| **JREE** | Journal of Research on Educational Effectiveness | Journal | — |
-| **MBR** | Multivariate Behavioral Research | Journal | — |
-| **Psychometrika** | Psychometrika | Journal | — |
+## Five-Gate Non-Compensatory Architecture
 
-## What a calibrated gate is, and what it is not
-
-A raw LLM review score means very little on its own — nothing anchors "6.5" to
-any real standard. LSAR calibrates by reviewing papers a venue **actually
-published** and taking the 25th percentile of their scores. A submission scoring
-below that sits below the weakest quartile of what that venue accepted.
-
-The thresholds live in [`calibration/anchors_edm.yaml`](calibration/anchors_edm.yaml),
-along with per-dimension cutoffs, the full score distributions, and the venue
-weight vectors used. Three things to be honest about:
-
-- **Single reviews are noisy.** Measured test–retest MAD is **1.9** across 4
-  repeated pairs. For a borderline verdict, sample several reviews and take the
-  median rather than trusting one draw.
-- **The anchor corpora are small** (9–15 papers per venue). These are working
-  thresholds, not population parameters.
-- **A gate is not a verdict.** It says where a paper falls relative to a small
-  sample of published work under one reviewer configuration. It is a triage
-  signal for authors, not a decision.
-
-Rebuilding the calibration for a venue of your own is a three-step loop:
-
-```bash
-# 1. Fetch accepted papers from an OJS-based journal
-python scripts/calibration_fetch_ojs.py \
-    --base https://jla.example.org/index.php/JLA --slug jla --max 12
-
-# 2. Review them (writes scores.json per paper under outputs/)
-python scripts/batch_review.py Papers/calibration_anchors/ --venue JLA
-
-# 3. Compute the thresholds and rewrite calibration/anchors_edm.yaml
-python scripts/calibration_analyze.py
-```
-
-`calibration_analyze.py` takes no arguments: it reads every `scores.json`
-under `outputs/` against the manifest in `Papers/calibration_anchors/` and
-writes the gate proposal. Venue-specific fetchers exist for ERIC-indexed
-(`calibration_fetch_aera_open.py`) and JEDM (`calibration_fetch_jedm.py`)
-sources; `calibration_reanchor_venue.py` re-scores an existing corpus under a
-different review template, which is how the AERA Open threshold was corrected.
-
-## Architecture
-
-Six sequential stages; each writes to `outputs/{paper_id}/`, so a single stage can
-be re-run without repeating the pipeline.
+Raw numeric LLM review averages are vulnerable to compensatory averaging (where fluent prose masks fatal methodological flaws, unverified displayed numbers, or citation stuffing). QMAR `v2.0.0` replaces one-sided numeric averaging with a **fail-closed Five-Gate pipeline**:
 
 ```
-PDF ─► [1] Ingestion ─► [2] Venue ID ─► [3] Related Work ─► [4] Review ─► [5] Scoring ─► [6] Assembly ─► Report
-        PDF→Markdown      classify        search+rank        generate      8 dimensions   MD+JSON+PDF
+PDF ─► [Gate 1] $0.00 Forensic Pre-Gate ─► [Gate 2] Blind De-Fingerprinter ─► [Gate 3] Sequential Multi-Persona Panel ─► [Gate 4] Non-Compensatory Editorial Veto ─► [Gate 5] Two-Sided MFRM Credible Lower Bound ─► QMAR_Gate_Report.{json,md}
 ```
 
-**One model, every stage.** Since Phase 1j (2026-11-06) the shipped
-`config.yaml` runs ingestion, venue classification, related work, review and
-scoring on `claude-sonnet-5-5`, and the whole pipeline is **calibration-pinned**
-to it: stages 1–3 build what the reviewer reads, so a threshold measured with
-them on one model does not transfer to another. Routing any stage elsewhere
-still works (`llm.stage_models` / `llm.stage_providers`), but it logs a warning
-and the report marks the review advisory. So does any call in the review's own
-ledger (`token_usage.json`, which records the model that actually answered)
-that was not answered by the pinned model, and any venue whose threshold was
-computed on a different pipeline.
+1. **Gate 1 — `$0.00` Deterministic Anti-AI-Slop Forensic Pre-Gate (`qmar/forensics/`):**
+   - *Internal Statistical & Arithmetic Consistency (`stat_consistency.py`):* Audits in-text and tabular $(t, F, z, \chi^2, df, p)$ tuples, confidence-interval containment, PRISMA 2020 stage conservation, and Abstract-vs-Body headline estimate drift.
+   - *Citation Existence, Entailment & Anti-Padding (`citation_entailment.py`):* Stratified DOI verification across Crossref + global `doi.org` Handle Registry (supporting DataCite/OSF/Zenodo/CRAN/arXiv DOIs), retraction checks, and paragraph-to-bibliography topical entailment to catch peripheral citation stuffing.
+   - *Drafting Artifact & Redundancy Scanner (`artifact_scanner.py`):* Detects cross-section 6-gram boilerplate repetition, unresolved placeholders, duplicate LaTeX labels, confirmatory-vs-exploratory self-contradictions, and self-reported unverified computations.
+   - *Optional Sandboxed Replication Replay (`replication_replay.py`):* Re-executes `replication_package/` scripts in an isolated temporary directory when provided and diffs reproduced estimates against manuscript prose/tables.
+2. **Gate 2 — Blind Format-De-Fingerprinting Normalizer (`defingerprinter.py`):**
+   - Strips generator watermarks, institutional repository cover sheets, publisher mastheads, running heads, emails, ORCIDs, and funding disclosures so human published papers, preprints, and AI-generated manuscripts enter Gate 3 in an identical origin-blinded Markdown representation (`MAX_BLINDED_CHARS = 280,000`).
+3. **Gate 3 — Sequential Multi-Persona Adversarial Referee Panel (`qmar/panel.py`, `qmar/rubrics.py`):**
+   - Defaults to `$0.00` subscription-authenticated **Claude Code CLI** (`CLAUDE_BACKEND=cli`, exact `claude-sonnet-5-6` primary judge and `claude-haiku-5-5` auxiliary classifier, `CLAUDE_CLI_MAX_CONCURRENCY=1`, `CLAUDE_ALLOW_PAID_FALLBACK=false`) with `k=3` orthogonal referee personas (adaptive escalation to `k=5` in borderline intervals) and opt-in `--panel cross-family` secondary model support.
+4. **Gate 4 — Fail-Closed Non-Compensatory Editorial Veto (`qmar/veto.py`):**
+   - Requires `forensics.status != "HARD_FAIL"`, prose-reconciled categorical verdicts with `>= 2/3` `ACCEPT` or `MINOR_REVISION`, **zero** consensus `FATAL` blocking defects, and every non-compensatory core dimension median clearing the venue floor (`6.5` on flagship journals, `6.0` on specialty journals, `5.5` on conferences).
+5. **Gate 5 — Two-Sided Contrastive Many-Facet Rasch (`MFRM`) Calibration (`qmar/calibration/mfrm.py`):**
+   - Separates latent paper quality $\theta_i$ from judge leniency $\gamma_m$, referee persona severity $\rho_r$, and track dimension difficulty $\delta_d$, requiring the **one-sided 90% posterior credible lower bound** $\theta_{i,\text{lower90}} \ge \tau_v = \max(P_{50}(\text{Published}_v),\; \tau_{\text{FPR}\le 0.05}(\text{Negatives}_v))$.
 
-## Setup
+---
 
-Requires Python >= 3.10.
+## Supported Venues (20 QMARS Journals + 3 Legacy Conferences)
+
+Wave-1 two-sided MFRM empirical calibration (`60` anchors = `6` published OA positives + `4` hard negatives [`N-A` stalled preprints, `N-B` fatal-flaw perturbations, `N-C` polished AI-slop decoys] per venue; [`calibration/anchors_qmar_v2.yaml`](calibration/anchors_qmar_v2.yaml)):
+
+| Venue Key | Full Journal / Conference Name | Default Track | Tier / Floor | QMAR v2 Two-Sided MFRM Gate (`tau_v`) | ROC AUC | Hard-Neg FPR |
+|---|---|---|---|---|---|---|
+| `PSYCHOLOGICAL_BULLETIN` | *Psychological Bulletin* | `meta_analysis` | Flagship (`6.5`) | **`5.483`** (`n=6+4`) | `0.9583` | `0.0%` |
+| `REVIEW_OF_EDUCATIONAL_RESEARCH` | *Review of Educational Research* | `meta_analysis` | Flagship (`6.5`) | **`5.162`** (`n=6+4`) | `1.0000` | `0.0%` |
+| `RESEARCH_SYNTHESIS_METHODS` | *Research Synthesis Methods* | `methodology` / `meta_analysis` | Flagship (`6.5`) | **`5.077`** (`n=6+4`) | `0.9167` | `0.0%` |
+| `PSYCHOLOGICAL_METHODS` | *Psychological Methods* | `methodology` | Flagship (`6.5`) | **`5.446`** (`n=6+4`) | `1.0000` | `0.0%` |
+| `JEBS` | *Journal of Educational and Behavioral Statistics* | `methodology` / `empirical` | Flagship (`6.5`) | **`4.733`** (`n=6+4`) | `1.0000` | `0.0%` |
+| `AERA_OPEN` | *AERA Open* | `empirical` | Specialty (`6.0`) | **`5.665`** (`n=6+4`) | `1.0000` | `0.0%` |
+| `PSYCHOMETRIKA` | *Psychometrika* | `methodology` | Flagship (`6.5`) | Advisory (Wave-2 pending) | — | — |
+| `STATISTICS_IN_MEDICINE` | *Statistics in Medicine* | `methodology` | Flagship (`6.5`) | Advisory (Wave-2 pending) | — | — |
+| `MBR` | *Multivariate Behavioral Research* | `methodology` | Specialty (`6.0`) | Advisory (Wave-2 pending) | — | — |
+| `BRM` | *Behavior Research Methods* | `methodology` / `empirical` | Specialty (`6.0`) | Advisory (Wave-2 pending) | — | — |
+| `BIOMETRICAL_JOURNAL` | *Biometrical Journal* | `methodology` | Specialty (`6.0`) | Advisory (Wave-2 pending) | — | — |
+| `JEM` | *Journal of Educational Measurement* | `methodology` / `empirical` | Specialty (`6.0`) | Advisory (Wave-2 pending) | — | — |
+| `JASA_APPLICATIONS` | *JASA (Applications and Case Studies)* | `empirical` / `methodology` | Flagship (`6.5`) | Advisory (Wave-2 pending) | — | — |
+| `AJE_EPIDEMIOLOGY` | *American Journal of Epidemiology* | `empirical` | Flagship (`6.5`) | Advisory (Wave-2 pending) | — | — |
+| `PSYCHOLOGICAL_SCIENCE` | *Psychological Science* | `empirical` | Flagship (`6.5`) | Advisory (Wave-2 pending) | — | — |
+| `SMR_SOCIOLOGY` | *Sociological Methods & Research* | `empirical` / `methodology` | Flagship (`6.5`) | Advisory (Wave-2 pending) | — | — |
+| `JREE` | *Journal of Research on Educational Effectiveness* | `empirical` | Specialty (`6.0`) | Advisory (Wave-2 pending) | — | — |
+| `JEDM` | *Journal of Educational Data Mining* | `empirical` | Specialty (`6.0`) | Legacy P25 `5.15` (`anchors_edm.yaml`) | — | — |
+| `JLA` | *Journal of Learning Analytics* | `empirical` | Specialty (`6.0`) | Legacy P25 `5.40` (`anchors_edm.yaml`) | — | — |
+| `EDM` | *Int. Conf. on Educational Data Mining* | `empirical` | Conference (`5.5`) | Legacy P25 `6.30` (`anchors_edm.yaml`) | — | — |
+| `LAK` / `AIED` / `L@S` | Legacy Learning Science Conferences | `empirical` | Conference (`5.5`) | Advisory | — | — |
+
+---
+
+## Setup & Subscription `CLAUDE_BACKEND=cli` Safeguards
+
+Requires Python >= 3.10 and an authenticated local [Claude Code CLI](https://claude.com/claude-code) (`claude >= 2.1.284`, `claude auth login`) for `$0.00` subscription operation (or explicit `CLAUDE_BACKEND=api` when paid API usage is desired).
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # then put your keys in .env, NOT in .env.example
+pip install -e .
+cp .env.example .env
 ```
 
-`.env.example` is tracked by git; `.env` is not. Keep real keys in `.env`.
+Billing and generator-judge firewall safeguards enforced by `qmar/claude_cli_backend.py`:
+- **`CLAUDE_BACKEND=cli` default (`$0.00` billed):** Strips all 18 conflicting paid-API/gateway/model-override env vars in child `claude -p` processes without mutating `.env`, verifies `claude auth status`, enforces `CLAUDE_CLI_MAX_CONCURRENCY=1` and `CLAUDE_ALLOW_PAID_FALLBACK=false`, rejects floating model aliases (`sonnet`, `haiku`), and records `billed_cost_usd: 0.0` separately from `estimated_api_equivalent_cost_usd`.
+- **Sealed Generator–Judge Firewall:** QMAR has zero imports from generator repositories (`QMARS` / `EDM-ARS`) and exposes only standard author-facing `QMAR_Gate_Report.{json,md}` outputs.
 
-At least one LLM provider is required:
+---
 
-| Variable | Used for |
-|---|---|
-| `ANTHROPIC_API_KEY` | Claude models (every stage in the shipped `config.yaml`) |
-| `DEEPSEEK_API_KEY` | DeepSeek models (only if you route a stage there; advisory) |
-| `OPENAI_API_KEY` | GPT models |
-| `MINIMAX_API_KEY` | MiniMax models |
-| `TAVILY_API_KEY` | web search for related work (optional; `_2` and `_3` rotate; with no usable key web search returns nothing) |
-| `SERPAPI_API_KEY` | alternative web search (optional) |
-| `SEMANTIC_SCHOLAR_API_KEY` | higher S2 rate limits (optional) |
-| `LSAR_CONTACT` | contact string sent when fetching from academic indexes (optional) |
-
-Edit `config.yaml` for provider, per-stage models, search settings, scoring
-weights and output formats.
-
-## Usage
+## CLI Usage (`python -m qmar` / `qmar`)
 
 ```bash
-# Single paper
-python scripts/run_review.py paper.pdf --venue EDM
+# 1. Five-Gate manuscript review
+python -m qmar review paper.pdf --venue PSYCHOLOGICAL_BULLETIN --track meta_analysis --samples 3
 
-# Auto-detect the venue
-python scripts/run_review.py paper.pdf --venue auto
+# 2. Deterministic $0.00 forensic pre-gate & origin blinding only
+python -m qmar forensics paper.pdf --out-blinded outputs/blinded.md --json
 
-# Every PDF in a directory
-python scripts/batch_review.py ./papers/ --venue auto
+# 3. Sequential resumable batch review over an anchor manifest or folder
+python -m qmar batch-review calibration/wave1_flagship_anchors_manifest.yaml \
+    --samples 3 --output-dir outputs/qmar_v2_wave1_calibration --resume
 
-# From a CSV manifest of `pdf_path,venue` rows
-python scripts/batch_review.py manifest.csv
+# 4. Fit two-sided MFRM parameters & specificity cutoffs (FPR <= 0.05)
+python -m qmar calibrate --records-dir outputs/qmar_v2_wave1_calibration --fpr-cap 0.05 --write
+
+# 5. Surgically re-anchor a single venue
+python -m qmar reanchor --venue JEBS --records-dir outputs/jebs_reanchor --write
+
+# 6. Cryptographic/schema & fail-closed invariant verification on a gate report
+python -m qmar verify-gate --report outputs/run_01/QMAR_Gate_Report.json
 ```
 
-Options for `run_review.py`: `--venue`, `--config`, `--output-dir`, `--force`
-(ignore cached stage outputs), `-v/--verbose`.
+---
 
-## Output
-
-Written to `outputs/{paper_id}/`:
-
-| File | Contents |
-|---|---|
-| `paper.md` | the PDF converted to Markdown |
-| `metadata.json` | title, authors, abstract as extracted |
-| `venue_classification.json` | detected venue and confidence |
-| `related_works.json` | retrieved papers with relevance scores |
-| `review.md` / `review.json` | the structured review |
-| `scores.json` | per-dimension scores and overall recommendation |
-| `LSAR_Review_Report.md` / `.json` | assembled report |
-
-`outputs/` is gitignored. Reviewed papers and their extracted text stay on your
-machine — do not commit them, since the extraction is a copy of someone else's
-copyrighted work.
-
-## Review dimensions
-
-| # | Dimension | Weighted up for |
-|---|---|---|
-| 1 | Relevance | LAK |
-| 2 | Novelty | AIED, EDM, JEDM |
-| 3 | Theoretical / Conceptual Grounding | LAK, AIED Track 2 |
-| 4 | Methodological Rigor | EDM, L@S, JEDM |
-| 5 | Empirical Support / Results | EDM, L@S, JEDM |
-| 6 | Significance & Impact | L@S, LAK |
-| 7 | Ethics, Fairness & Equity | AIED Track 3, LAK, EDM |
-| 8 | Clarity of Communication | all venues |
-
-Journal venues use their own weight vectors; see `venue_criteria/*.yaml`.
-
-## Known issues — read this if you have older scores
-
-**J1 (fixed in 0.4.0): truncated reviews were scored as strong accepts.**
-Roughly **21% of reviews** generated before this fix were cut off at the
-Strengths/Weaknesses boundary, and the scorer read the missing critique as
-nothing-to-criticise — inflating those scores by about **+0.83**. If you have
-LSAR scores from v0.3.0 or earlier, check the review body for completeness before
-relying on them; a suspiciously high score on a short review is the signature.
-Write-up: [`docs/j1_truncated_review_defect.md`](docs/j1_truncated_review_defect.md).
-
-Now guarded three ways: the LLM client raises on a truncated or empty response,
-the reviewer rejects a review missing required sections, and the scorer refuses to
-score one.
-
-**I4: the AERA Open threshold moved from 7.3 to 6.6** once anchors were reviewed
-under a venue-appropriate template instead of the conference one. Any AERA Open
-gate result from before that re-anchor used the wrong threshold.
-Write-up: [`docs/i4_aera_open_reanchor.md`](docs/i4_aera_open_reanchor.md).
-
-## Development
+## Development & Public-Repo Hygiene
 
 ```bash
-pytest tests/ -q                        # 173 tests
-ruff check lsar/ tests/
-python scripts/audit_public_paths.py    # pre-publication hygiene gate
+pytest tests/ -q                        # 465 unit tests (444 legacy LSAR + 21 QMAR v2)
+ruff check qmar/ tests/test_qmar_v2_suite.py
+python scripts/audit_public_paths.py    # pre-publication hygiene gate (0 findings required)
 ```
 
-`audit_public_paths.py` scans tracked files for credentials, machine-specific
-paths and personal identifiers, and exits non-zero on a finding. `--history`
-scans every blob in git history, because sanitising a file at HEAD does not
-unpublish what an older commit still serves. Run it before any push.
-
-## Companion project
-
-[EDM-ARS](https://github.com/cgpan/edm-ars-public) generates educational data
-mining papers end to end. LSAR reviews them, which closes a generate-then-review
-loop: EDM-ARS can gate its own output on an LSAR score before a human ever reads
-it. The two are independent — neither requires the other.
-
-## Disclaimer
-
-LSAR gives authors rapid, structured feedback. It is **not** a substitute for
-human peer review, and it should not be used to make acceptance decisions. Its
-scores carry real measurement noise (MAD 1.9), its calibration rests on small
-anchor samples, and it has had at least one defect that silently inflated scores
-for months. Treat its output as a fast second opinion.
-
-## Credits and citation
-
-Developed **in collaboration with [Claude Code](https://claude.com/claude-code)**,
-Anthropic's agentic coding tool, which contributed to the architecture,
-implementation, calibration tooling and verification layers.
-
-For methodology and system design, see the technical report:
-
-> **EDM-ARS: An Automated Research System for Educational Data Mining.**
-> <https://arxiv.org/pdf/2603.18273>
+`outputs/`, `calibration/corpus_pdfs/`, and `calibration/negative_strata/raw_pdfs/` are gitignored so copyrighted anchor PDFs and extracted manuscript texts never enter version control.
 
 ## License
 

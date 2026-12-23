@@ -1,0 +1,42 @@
+venue:
+  abbreviation: STATISTICS_IN_MEDICINE
+  full_name: Statistics in Medicine
+  year: 2026
+  type: journal
+  family: biostatistics-methods
+  publisher: Wiley
+  ranking: Tier-1 Flagship
+format:
+  template: Wiley statistics manuscript
+  target_words: 9000
+  word_range:
+  - 6500
+  - 12000
+  abstract_max_words: 250
+  pages_include_references: true
+review_process:
+  blind: single_or_double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 700-1500 words of biostatistical critique
+topics:
+- biostatistical methodology motivated by clinical trials, epidemiology, survival analysis, and medical synthesis
+- causal inference, missing data (MAR/MNAR), prognostic model calibration, and evidence synthesis
+- Morris et al. (2019) ADEMP simulation evaluations of medical statistics estimators
+journal_expectations:
+- Motivated by a genuine clinical or epidemiological problem with a well-analyzed real-data application
+- Complete Morris, White, & Crowther (2019) ADEMP simulation planning, MCSE reporting, and neutral competitor parity
+- Exact variance/SE derivations and small-sample coverage diagnostics
+qmar_v2:
+  primary_track: methodology
+  supported_tracks:
+  - methodology
+  - meta_analysis
+  tier: flagship
+  dimension_floor: 6.5
+  reporting_standard: Morris2019_ADEMP
+  qmar_calibrated: false
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM gate.

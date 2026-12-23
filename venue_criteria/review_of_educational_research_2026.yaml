@@ -1,0 +1,52 @@
+venue:
+  abbreviation: REVIEW_OF_EDUCATIONAL_RESEARCH
+  full_name: Review of Educational Research
+  year: 2026
+  type: journal
+  family: research-synthesis
+  publisher: SAGE / AERA
+  ranking: Tier-1 Flagship
+format:
+  template: APA 7th manuscript (double-spaced)
+  target_words: 10800
+  word_range:
+  - 8400
+  - 14500
+  abstract_max_words: 250
+  pages_include_references: true
+review_process:
+  blind: double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 800-1600 words of substantive educational and synthesis critique
+topics:
+- integrative quantitative research synthesis and meta-analysis in K-16 and postsecondary education
+- educational intervention effectiveness, policy moderators, and equity heterogeneity
+- multilevel / RVE synthesis of cluster-randomized and quasi-experimental educational studies
+journal_expectations:
+- Critical conceptual synthesis of educational mechanisms and practice/policy implications
+- PRISMA 2020 flow transparency, cluster-ICC variance adjustments for school/classroom trials, and coding
+  reliability
+- Correlated-and-hierarchical effects (CHE) + CR2 small-sample inference for nested educational outcomes
+- 95% prediction intervals across school/policy contexts and publication-bias sensitivity triangulation
+- Honest separation of experimental vs. quasi-experimental study designs in synthesis conclusions
+qmar_v2:
+  primary_track: meta_analysis
+  supported_tracks:
+  - meta_analysis
+  tier: flagship
+  dimension_floor: 6.5
+  reporting_standard: APA_JARS_MARS_PRISMA2020
+  qmar_calibrated: true
+  tau_cutoff: 5.162
+  positive_p50: 5.162
+  n_positive: 6
+  n_negative: 4
+  hard_negative_false_accept_rate: 0.0
+  roc_auc_theta: 1.0
+  canonical_source: calibration/anchors_qmar_v2.yaml -> venues.REVIEW_OF_EDUCATIONAL_RESEARCH
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM
+    gate.

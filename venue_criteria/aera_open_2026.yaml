@@ -21,8 +21,7 @@ review_process:
   feedback_length: 500-1500 words of detailed, constructive feedback
 topics:
 - education policy and practice studied with large-scale/national survey data
-- observational causal inference (matching, DiD, RD, IV, selection-on-observables)
-  and design-based studies
+- observational causal inference (matching, DiD, RD, IV, selection-on-observables) and design-based studies
 - educational effectiveness, equity, and attainment outcomes with policy relevance
 - fully open access; broad education research audience (AERA's OA journal)
 journal_expectations:
@@ -31,9 +30,8 @@ journal_expectations:
 - Robustness/sensitivity analyses expected, not optional
 - Claims sized to evidence; overclaim is the primary rejection driver
 - Contribution must survive the 'so what' test for a policy-facing readership
-- Observational causal designs are welcome when identification assumptions are stated,
-  defended, and probed (VF2-01/VF2-02 are routing signals for this venue, not penalties
-  - Option C dual-target decision, 2026-08)
+- Observational causal designs are welcome when identification assumptions are stated, defended, and probed
+  (VF2-01/VF2-02 are routing signals for this venue, not penalties - Option C dual-target decision, 2026-08)
 calibration:
   calibrated: true
   n_anchors: 10
@@ -54,11 +52,19 @@ calibration:
   reviewer: claude-sonnet-5-5
   weights_version: VENUE_WEIGHTS AERA_OPEN 2026-10-31
   canonical_source: calibration/anchors_edm.yaml -> venues.AERA_OPEN
-  note: P25 of published anchor papers reviewed by claude-sonnet-5-5; recomputed Phase
-    1j WP7 re-anchor, every stage on claude-sonnet-5-5 (owner decision 3, 2026-11-06);
-    record calibration/phase1j_aera_open_reanchor.json
+  note: P25 of published anchor papers reviewed by claude-sonnet-5-5; recomputed Phase 1j WP7 re-anchor,
+    every stage on claude-sonnet-5-5 (owner decision 3, 2026-11-06); record calibration/phase1j_aera_open_reanchor.json
   pipeline: all-stages:anthropic/claude-sonnet-5-5
   reviews_per_anchor: 3
   p25_ci95:
   - 5.7
   - 6.225
+qmar_v2:
+  qmar_calibrated: true
+  tau_cutoff: 5.665
+  positive_p50: 5.665
+  n_positive: 6
+  n_negative: 4
+  hard_negative_false_accept_rate: 0.0
+  roc_auc_theta: 1.0
+  canonical_source: calibration/anchors_qmar_v2.yaml -> venues.AERA_OPEN

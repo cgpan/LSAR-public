@@ -1,0 +1,219 @@
+schema_version: qmar-mfrm-calibration/v2.0.0
+reference_judge_model: claude-sonnet-5-6
+sigma_halo: 0.15
+sigma_resid: 0.6871
+judge_leniency_gamma:
+  claude-sonnet-5-6: 0.0
+persona_severity_rho:
+  referee_1_domain_synthesis: 0.0605
+  referee_2_quant_methodology: -0.0208
+  referee_3_forensic_reproducibility: -0.0397
+dimension_difficulty_delta:
+  empirical:
+    citation_entailment_and_literature_focus: -0.6782
+    communication_clarity_and_reproducibility: 0.4699
+    diagnostic_and_robustness_honesty: 0.4773
+    domain_theoretical_and_policy_impact: -0.6041
+    identification_and_estimand_clarity: 0.4921
+    measurement_missingness_and_uncertainty: 0.7588
+    research_design_and_inference_rigor: 0.3699
+    substantive_necessity_and_nontriviality: -1.2856
+  meta_analysis:
+    citation_entailment_and_literature_focus: -0.8132
+    communication_clarity_and_reproducibility: 0.3035
+    dependence_modeling_and_small_sample_inference: 0.5646
+    effect_size_calculus_and_polarity_rigor: 0.3387
+    heterogeneity_pi_and_bias_triangulation: 1.0757
+    prisma_mars_transparency_and_coding_provenance: 0.3368
+    substantive_necessity_and_nontriviality: -1.6576
+    substantive_theoretical_synthesis_and_moderator_depth: -0.1484
+  methodology:
+    ademp_simulation_and_mcse_rigor: 1.083
+    boulesteix_neutrality_and_competitor_parity: 0.7028
+    citation_entailment_and_literature_focus: -1.1392
+    communication_clarity_and_reproducibility: -0.0948
+    empirical_illustration_and_scope_discipline: 0.1892
+    mathematical_and_estimand_correctness: 0.2694
+    practitioner_decision_guidance: 0.083
+    substantive_necessity_and_nontriviality: -1.0935
+venues:
+  AERA_OPEN:
+    calibrated: true
+    track: empirical
+    n_positive: 6
+    n_negative: 4
+    n_negative_by_stratum:
+      neg_na: 1
+      neg_nb: 2
+      neg_nc: 1
+    positive_p25: 5.092
+    positive_p50: 5.665
+    negative_median: 2.042
+    negative_p95_unvetoed: 3.187
+    tau_cutoff: 5.665
+    roc_auc_theta: 1.0
+    hard_negative_false_accept_rate: 0.0
+    positive_median_recall_at_p50: 0.5
+    positive_thetas:
+    - 4.104
+    - 4.933
+    - 5.567
+    - 5.762
+    - 5.762
+    - 5.962
+    negative_thetas:
+    - 1.146
+    - 1.583
+    - 2.5
+    - 3.308
+    pipeline: all-referees:claude-cli/claude-sonnet-5-6
+  JEBS:
+    calibrated: true
+    track: methodology
+    n_positive: 6
+    n_negative: 4
+    n_negative_by_stratum:
+      neg_na: 1
+      neg_nb: 2
+      neg_nc: 1
+    positive_p25: 4.348
+    positive_p50: 4.733
+    negative_median: 2.015
+    negative_p95_unvetoed: 3.407
+    tau_cutoff: 4.733
+    roc_auc_theta: 1.0
+    hard_negative_false_accept_rate: 0.0
+    positive_median_recall_at_p50: 0.5
+    positive_thetas:
+    - 3.958
+    - 4.271
+    - 4.579
+    - 4.887
+    - 4.954
+    - 5.542
+    negative_thetas:
+    - 1.187
+    - 1.529
+    - 2.5
+    - 3.567
+    pipeline: all-referees:claude-cli/claude-sonnet-5-6
+  PSYCHOLOGICAL_BULLETIN:
+    calibrated: true
+    track: meta_analysis
+    n_positive: 6
+    n_negative: 4
+    n_negative_by_stratum:
+      neg_na: 1
+      neg_nb: 2
+      neg_nc: 1
+    positive_p25: 5.445
+    positive_p50: 5.483
+    negative_median: 2.104
+    negative_p95_unvetoed: 4.611
+    tau_cutoff: 5.483
+    roc_auc_theta: 0.9583
+    hard_negative_false_accept_rate: 0.0
+    positive_median_recall_at_p50: 0.5
+    positive_thetas:
+    - 4.767
+    - 5.442
+    - 5.454
+    - 5.512
+    - 5.562
+    - 5.642
+    negative_thetas:
+    - 1.5
+    - 1.708
+    - 2.5
+    - 4.983
+    pipeline: all-referees:claude-cli/claude-sonnet-5-6
+  PSYCHOLOGICAL_METHODS:
+    calibrated: true
+    track: methodology
+    n_positive: 6
+    n_negative: 4
+    n_negative_by_stratum:
+      neg_na: 1
+      neg_nb: 2
+      neg_nc: 1
+    positive_p25: 5.202
+    positive_p50: 5.446
+    negative_median: 2.021
+    negative_p95_unvetoed: 3.421
+    tau_cutoff: 5.446
+    roc_auc_theta: 1.0
+    hard_negative_false_accept_rate: 0.0
+    positive_median_recall_at_p50: 0.5
+    positive_thetas:
+    - 4.812
+    - 5.154
+    - 5.346
+    - 5.546
+    - 5.583
+    - 5.917
+    negative_thetas:
+    - 1.421
+    - 1.542
+    - 2.5
+    - 3.583
+    pipeline: all-referees:claude-cli/claude-sonnet-5-6
+  RESEARCH_SYNTHESIS_METHODS:
+    calibrated: true
+    track: methodology
+    n_positive: 6
+    n_negative: 4
+    n_negative_by_stratum:
+      neg_na: 1
+      neg_nb: 2
+      neg_nc: 1
+    positive_p25: 4.479
+    positive_p50: 5.077
+    negative_median: 1.852
+    negative_p95_unvetoed: 4.565
+    tau_cutoff: 5.077
+    roc_auc_theta: 0.9167
+    hard_negative_false_accept_rate: 0.0
+    positive_median_recall_at_p50: 0.5
+    positive_thetas:
+    - 3.45
+    - 4.283
+    - 5.067
+    - 5.087
+    - 5.292
+    - 5.358
+    negative_thetas:
+    - 1.125
+    - 1.204
+    - 2.5
+    - 4.929
+    pipeline: all-referees:claude-cli/claude-sonnet-5-6
+  REVIEW_OF_EDUCATIONAL_RESEARCH:
+    calibrated: true
+    track: meta_analysis
+    n_positive: 6
+    n_negative: 4
+    n_negative_by_stratum:
+      neg_na: 1
+      neg_nb: 2
+      neg_nc: 1
+    positive_p25: 4.722
+    positive_p50: 5.162
+    negative_median: 1.829
+    negative_p95_unvetoed: 2.458
+    tau_cutoff: 5.162
+    roc_auc_theta: 1.0
+    hard_negative_false_accept_rate: 0.0
+    positive_median_recall_at_p50: 0.5
+    positive_thetas:
+    - 3.992
+    - 4.617
+    - 5.037
+    - 5.287
+    - 5.325
+    - 5.358
+    negative_thetas:
+    - 1.417
+    - 1.437
+    - 2.221
+    - 2.5
+    pipeline: all-referees:claude-cli/claude-sonnet-5-6
