@@ -21,7 +21,6 @@ anchor, and cycle_102 of the audited routed run — the exact sample whose
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -139,8 +138,8 @@ class TestRegressionOnRealArtifacts:
         """outputs/aera_open_ej1494590_20260807_203818: 3 strengths,
         0 weaknesses, scored 8.3 — the highest of its batch."""
         review = ReviewOutput(strengths=["a", "b", "c"], weaknesses=[])
-        from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
         from lsar.models import PaperMetadata, VenueClassification
+        from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
 
         scorer = DimensionalScorer(MagicMock(), {})
         with pytest.raises(ValueError, match="weaknesses"):

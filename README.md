@@ -105,11 +105,11 @@ python -m qmar verify-gate --report outputs/run_01/QMAR_Gate_Report.json
 
 ```bash
 pytest tests/ -q                        # 465 unit tests (444 legacy LSAR + 21 QMAR v2)
-ruff check qmar/ tests/test_qmar_v2_suite.py
+ruff check qmar/ tests/
 python scripts/audit_public_paths.py    # pre-publication hygiene gate (0 findings required)
 ```
 
-`outputs/`, `calibration/corpus_pdfs/`, and `calibration/negative_strata/raw_pdfs/` are gitignored so copyrighted anchor PDFs and extracted manuscript texts never enter version control.
+`outputs/`, `docs/journal_papers/**/*.pdf`, `calibration/corpus_pdfs/`, and `calibration/negative_strata/raw_pdfs/` are gitignored so copyrighted anchor PDFs and extracted manuscript texts never enter version control (while DOIs, access links, and SHA-256 digests remain tracked in `calibration/` and `docs/journal_papers/manifest.json`).
 
 ## License
 

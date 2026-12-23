@@ -19,6 +19,11 @@ SCRIPT = ROOT / "scripts" / "build_anchor_manifest.py"
 MANIFEST = ROOT / "calibration" / "journal_anchor_manifest.csv"
 PAPERS = ROOT / "docs" / "journal_papers"
 
+pytestmark = pytest.mark.skipif(
+    not any(PAPERS.glob("*/*.pdf")),
+    reason="local anchor PDFs are not on this machine (docs/journal_papers/**/*.pdf is gitignored)",
+)
+
 
 def _module():
     spec = importlib.util.spec_from_file_location("build_anchor_manifest", SCRIPT)
