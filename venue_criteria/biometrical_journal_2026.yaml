@@ -1,0 +1,40 @@
+venue:
+  abbreviation: BIOMETRICAL_JOURNAL
+  full_name: Biometrical Journal
+  year: 2026
+  type: journal
+  family: biostatistics-methods
+  publisher: Wiley / International Biometric Society
+  ranking: Tier-2 Specialty
+format:
+  template: Wiley Biometrical Journal manuscript
+  target_words: 8500
+  word_range:
+  - 6000
+  - 11500
+  abstract_max_words: 250
+  pages_include_references: true
+review_process:
+  blind: single_or_double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit with mandatory reproducible-research check
+  feedback_length: 600-1400 words of biostatistical and neutral-comparison critique
+topics:
+- statistical methods in biosciences, medicine, agriculture, and neutral method comparison studies
+- Boulesteix et al. (2013) neutral benchmark studies of biostatistical and machine-learning estimators
+journal_expectations:
+- Strict adherence to Boulesteix et al. (2013) neutrality principles for benchmark comparisons
+- Complete ADEMP simulation reporting with cell-level MCSEs and explicit failure-regime analysis
+- Mandatory Reproducible Research (RR) code/data transparency matching every table and figure
+qmar_v2:
+  primary_track: methodology
+  supported_tracks:
+  - methodology
+  tier: specialty
+  dimension_floor: 6.0
+  reporting_standard: Boulesteix_ADEMP_RR
+  qmar_calibrated: false
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM gate.

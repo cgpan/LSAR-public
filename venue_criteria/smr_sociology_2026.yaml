@@ -1,0 +1,41 @@
+venue:
+  abbreviation: SMR_SOCIOLOGY
+  full_name: Sociological Methods & Research
+  year: 2026
+  type: journal
+  family: social-methodology-and-causal
+  publisher: SAGE
+  ranking: Tier-1/2 Domain
+format:
+  template: APA 7th / SAGE manuscript
+  target_words: 9800
+  word_range:
+  - 7000
+  - 12500
+  abstract_max_words: 200
+  pages_include_references: true
+review_process:
+  blind: double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 700-1500 words of sociological methodology and identification critique
+topics:
+- quantitative methodology for sociology, demography, stratification, and policy analysis
+- panel/DiD/event-study designs, complex survey inference, multilevel models, and computational social science
+journal_expectations:
+- Clear formal estimand connected to institutional or social-structural mechanisms
+- Proper accounting for complex survey design (weights, strata, PSUs), clustering, and panel attrition
+- Thorough diagnostic falsification and replication transparency
+qmar_v2:
+  primary_track: empirical
+  supported_tracks:
+  - empirical
+  - methodology
+  tier: domain_top
+  dimension_floor: 6.2
+  reporting_standard: APA_JARS_Quant
+  qmar_calibrated: false
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM gate.

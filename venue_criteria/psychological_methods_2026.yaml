@@ -1,0 +1,51 @@
+venue:
+  abbreviation: PSYCHOLOGICAL_METHODS
+  full_name: Psychological Methods
+  year: 2026
+  type: journal
+  family: quant-methods
+  publisher: American Psychological Association
+  ranking: Tier-1 Flagship
+format:
+  template: APA 7th manuscript (double-spaced)
+  target_words: 10000
+  word_range:
+  - 7500
+  - 13500
+  abstract_max_words: 250
+  pages_include_references: true
+review_process:
+  blind: masked_optional
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 800-1600 words of mathematical, simulation, and pedagogical critique
+topics:
+- statistical, psychometric, causal, and computational methods for behavioral data
+- structural equation modeling, multilevel modeling, longitudinal attrition, and measurement invariance
+- Monte Carlo methodological evaluations and accessible practitioner tutorials with software
+journal_expectations:
+- Rigorous mathematical correctness paired with clear pedagogical translation for behavioral researchers
+- Preregistered or structured ADEMP Monte Carlo designs with target-MCSE sizing and neutral strong competitors
+- Explicit identification of finite-sample or misspecification breakdown boundaries (no universal-winner
+  salesmanship)
+- Realistic empirical data illustration with reproducible code and honest non-causal/causal scoping
+qmar_v2:
+  primary_track: methodology
+  supported_tracks:
+  - methodology
+  tier: flagship
+  dimension_floor: 6.5
+  reporting_standard: APA_JARS_ADEMP
+  qmar_calibrated: true
+  tau_cutoff: 5.446
+  positive_p50: 5.446
+  n_positive: 6
+  n_negative: 4
+  hard_negative_false_accept_rate: 0.0
+  roc_auc_theta: 1.0
+  canonical_source: calibration/anchors_qmar_v2.yaml -> venues.PSYCHOLOGICAL_METHODS
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM
+    gate.

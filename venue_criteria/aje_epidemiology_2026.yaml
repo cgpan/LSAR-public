@@ -1,0 +1,41 @@
+venue:
+  abbreviation: AJE_EPIDEMIOLOGY
+  full_name: American Journal of Epidemiology
+  year: 2026
+  type: journal
+  family: epidemiology-causal
+  publisher: Oxford University Press / SER
+  ranking: Tier-1/2 Domain
+format:
+  template: AJE biomedical manuscript
+  target_words: 4500
+  word_range:
+  - 3500
+  - 6500
+  abstract_max_words: 200
+  pages_include_references: false
+review_process:
+  blind: single_or_double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 600-1300 words of epidemiologic and causal-inference critique
+topics:
+- observational and interventional epidemiology, target-trial emulation, DAG-informed causal inference
+- bias analysis, quantitative sensitivity to unmeasured confounding (E-values / bias formulas), missingness
+journal_expectations:
+- STROBE reporting compliance with explicit cohort/sample attrition accounting
+- Clear causal vs. associational estimand distinction; quantitative bias/confounding sensitivity analyses
+- Precision estimates (95% CIs) emphasized over dichotomous p-value thresholding
+qmar_v2:
+  primary_track: empirical
+  supported_tracks:
+  - empirical
+  - methodology
+  tier: domain_top
+  dimension_floor: 6.2
+  reporting_standard: STROBE
+  qmar_calibrated: false
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM gate.

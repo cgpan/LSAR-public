@@ -13,6 +13,11 @@ build/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.cache/
+
+# Untracked local calibration PDF corpora (copyrighted full texts stay local)
+calibration/corpus_pdfs/
+calibration/negative_strata/raw_pdfs/
 
 # IDE
 .vscode/

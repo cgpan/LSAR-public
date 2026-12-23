@@ -1,0 +1,183 @@
+# QMAR v2.0.0 Configuration
+# Quantitative Methods Auto-Reviewer - Strict Specificity-Calibrated Gatekeeper
+
+claude_backend: "cli"
+
+claude_cli:
+  max_concurrency: 1
+  timeout_sec: 360
+  max_retries: 2
+  cache_enabled: false
+  cache_dir: ".cache/qmar_claude_cli"
+  allow_paid_fallback: false
+
+panel:
+  # Default: 100% zero-billed-cost subscription Claude Code CLI (`claude -p`).
+  # Opt-in cross-family panel (`--panel cross-family`) adds secondary_provider/model.
+  mode: "claude_cli"
+  primary_model: "claude-sonnet-5-6"
+  auxiliary_model: "claude-haiku-5-5"
+  effort: "low"
+  default_samples: 3
+  adaptive_max_samples: 5
+  secondary_provider: "deepseek"
+  secondary_model: "deepseek-chat"
+
+forensics:
+  enabled: true
+  crossref_lookup_enabled: true
+  citation_cache_path: ".cache/qmar_citation_cache.json"
+  max_hallucinated_citation_rate: 0.20
+  max_peripheral_padding_hard_fail: 0.30
+  max_peripheral_padding_warning: 0.14
+  max_cross_section_redundancy_hard_fail: 0.42
+  max_cross_section_redundancy_warning: 0.24
+  stat_p_value_gross_tol: 0.06
+  replication_timeout_sec: 120
+  replication_rel_tol: 0.001
+
+veto:
+  min_accept_or_minor_fraction: 0.6667
+  enforce_prose_verdict_consistency: true
+  enforce_noncompensatory_floors: true
+
+calibration:
+  anchors_file: "calibration/anchors_qmar_v2.yaml"
+  credible_level: 0.90
+  max_hard_negative_fpr: 0.05
+  pinned_pipeline: "all-referees:claude-cli/claude-sonnet-5-6"
+
+output:
+  directory: "./outputs"
+  formats: ["markdown", "json"]
+
+# All 20 QMARS target venues + 3 backwards-compatible LSAR conferences (23 total)
+venues:
+  # --- Research Synthesis & Meta-Analysis (3) ---
+  - name: "PSYCHOLOGICAL_BULLETIN"
+    track: "meta_analysis"
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/psychological_bulletin_2026.yaml"
+  - name: "REVIEW_OF_EDUCATIONAL_RESEARCH"
+    track: "meta_analysis"
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/review_of_educational_research_2026.yaml"
+  - name: "RESEARCH_SYNTHESIS_METHODS"
+    track: "methodology"
+    supported_tracks: ["methodology", "meta_analysis"]
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/research_synthesis_methods_2026.yaml"
+
+  # --- Quantitative Methodology & Psychometrics (8) ---
+  - name: "PSYCHOLOGICAL_METHODS"
+    track: "methodology"
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/psychological_methods_2026.yaml"
+  - name: "PSYCHOMETRIKA"
+    track: "methodology"
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/psychometrika_2026.yaml"
+  - name: "JEBS"
+    track: "methodology"
+    supported_tracks: ["methodology", "empirical"]
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/jebs_2026.yaml"
+  - name: "STATISTICS_IN_MEDICINE"
+    track: "methodology"
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/statistics_in_medicine_2026.yaml"
+  - name: "MBR"
+    track: "methodology"
+    tier: "specialty"
+    dimension_floor: 6.0
+    criteria_file: "venue_criteria/mbr_2026.yaml"
+  - name: "BRM"
+    track: "methodology"
+    supported_tracks: ["methodology", "empirical"]
+    tier: "specialty"
+    dimension_floor: 6.0
+    criteria_file: "venue_criteria/brm_2026.yaml"
+  - name: "BIOMETRICAL_JOURNAL"
+    track: "methodology"
+    tier: "specialty"
+    dimension_floor: 6.0
+    criteria_file: "venue_criteria/biometrical_journal_2026.yaml"
+  - name: "JEM"
+    track: "methodology"
+    supported_tracks: ["methodology", "empirical"]
+    tier: "specialty"
+    dimension_floor: 6.0
+    criteria_file: "venue_criteria/jem_2026.yaml"
+
+  # --- Empirical, Causal & Domain Venues (9) ---
+  - name: "JASA_APPLICATIONS"
+    track: "empirical"
+    supported_tracks: ["empirical", "methodology"]
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/jasa_applications_2026.yaml"
+  - name: "PSYCHOLOGICAL_SCIENCE"
+    track: "empirical"
+    tier: "flagship"
+    dimension_floor: 6.5
+    criteria_file: "venue_criteria/psychological_science_2026.yaml"
+  - name: "AJE_EPIDEMIOLOGY"
+    track: "empirical"
+    tier: "domain_top"
+    dimension_floor: 6.2
+    criteria_file: "venue_criteria/aje_epidemiology_2026.yaml"
+  - name: "SMR_SOCIOLOGY"
+    track: "empirical"
+    supported_tracks: ["empirical", "methodology"]
+    tier: "domain_top"
+    dimension_floor: 6.2
+    criteria_file: "venue_criteria/smr_sociology_2026.yaml"
+  - name: "JREE"
+    track: "empirical"
+    tier: "domain_top"
+    dimension_floor: 6.2
+    criteria_file: "venue_criteria/jree_2026.yaml"
+  - name: "AERA_OPEN"
+    track: "empirical"
+    tier: "broad_oa"
+    dimension_floor: 5.8
+    criteria_file: "venue_criteria/aera_open_2026.yaml"
+  - name: "JEDM"
+    track: "empirical"
+    tier: "specialty"
+    dimension_floor: 5.8
+    criteria_file: "venue_criteria/jedm_2026.yaml"
+  - name: "JLA"
+    track: "empirical"
+    tier: "specialty"
+    dimension_floor: 5.8
+    criteria_file: "venue_criteria/jla_2026.yaml"
+  - name: "EDM"
+    track: "empirical"
+    tier: "conference"
+    dimension_floor: 5.5
+    criteria_file: "venue_criteria/edm_2026.yaml"
+
+  # --- Legacy LSAR Conferences Retained for Backwards Compatibility (3) ---
+  - name: "AIED"
+    track: "empirical"
+    tier: "conference"
+    dimension_floor: 5.5
+    criteria_file: "venue_criteria/aied_2026.yaml"
+  - name: "L@S"
+    track: "empirical"
+    tier: "conference"
+    dimension_floor: 5.5
+    criteria_file: "venue_criteria/las_2026.yaml"
+  - name: "LAK"
+    track: "empirical"
+    tier: "conference"
+    dimension_floor: 5.5
+    criteria_file: "venue_criteria/lak_2026.yaml"

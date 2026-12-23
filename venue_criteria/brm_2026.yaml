@@ -1,0 +1,41 @@
+venue:
+  abbreviation: BRM
+  full_name: Behavior Research Methods
+  year: 2026
+  type: journal
+  family: quant-methods
+  publisher: Springer Nature / Psychonomic Society
+  ranking: Tier-2 Specialty
+format:
+  template: APA 7th manuscript
+  target_words: 8500
+  word_range:
+  - 6000
+  - 11500
+  abstract_max_words: 250
+  pages_include_references: true
+review_process:
+  blind: single_or_double
+  num_reviewers: 3
+  has_meta_review: true
+  rounds: revise-and-resubmit typical
+  feedback_length: 600-1400 words of methodological and software-reproducibility critique
+topics:
+- experimental, statistical, and computational research methods, instruments, and open-source software
+- power analysis, Monte Carlo benchmarks, psychometric norms, and behavioral data pipelines
+journal_expectations:
+- Concrete, immediately usable methodological tool, algorithm, or benchmarked decision workflow
+- Open, reproducible code/software implementation verified against established reference packages
+- Fair ADEMP simulation evaluation reporting MCSEs, convergence rates, and runtime/practical trade-offs
+qmar_v2:
+  primary_track: methodology
+  supported_tracks:
+  - methodology
+  - empirical
+  tier: specialty
+  dimension_floor: 6.0
+  reporting_standard: APA_JARS_ADEMP
+  qmar_calibrated: false
+calibration:
+  calibrated: false
+  note: Legacy one-sided LSAR v0.4 P25 unused; see calibration/anchors_qmar_v2.yaml for two-sided MFRM gate.

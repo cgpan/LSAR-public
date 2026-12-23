@@ -31,6 +31,14 @@ journal_expectations:
 - Contribution must survive the 'so what' test for the journal's readership
 calibration:
   calibrated: false
-  note: NO anchor corpus reviewed for this venue yet - scores are ADVISORY and must
-    not be compared to the EDM-conference calibrated threshold. See EDM-ARS backlog
-    C4.
+  note: NO anchor corpus reviewed for this venue yet - scores are ADVISORY and must not be compared to
+    the EDM-conference calibrated threshold. See EDM-ARS backlog C4.
+qmar_v2:
+  qmar_calibrated: true
+  tau_cutoff: 4.733
+  positive_p50: 4.733
+  n_positive: 6
+  n_negative: 4
+  hard_negative_false_accept_rate: 0.0
+  roc_auc_theta: 1.0
+  canonical_source: calibration/anchors_qmar_v2.yaml -> venues.JEBS
