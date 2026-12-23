@@ -18,6 +18,7 @@ build/
 # Untracked local calibration PDF corpora (copyrighted full texts stay local)
 calibration/corpus_pdfs/
 calibration/negative_strata/raw_pdfs/
+docs/journal_papers/**/*.pdf
 
 # IDE
 .vscode/

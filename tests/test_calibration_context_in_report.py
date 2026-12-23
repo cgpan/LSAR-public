@@ -16,13 +16,12 @@ have.
 
 from __future__ import annotations
 
-import pytest
-
-import yaml
 from pathlib import Path
 
-from lsar.stage6_report.report_assembler import ReportAssembler
+import pytest
+import yaml
 
+from lsar.stage6_report.report_assembler import ReportAssembler
 
 ROOT = Path(__file__).resolve().parents[1]
 ANCHORS = yaml.safe_load(
@@ -36,8 +35,8 @@ def p25(venue: str) -> float:
 def test_a_score_above_p25_is_described_as_such() -> None:
     """The observed case: 5.4 at JEDM is above the published P25 of 5.15."""
     text = ReportAssembler.calibration_context("JEDM", p25("JEDM") + 0.4)
-    assert f"P25 {p25("JEDM")}" in text
-    assert f"median {ANCHORS["venues"]["JEDM"]["median"]}" in text
+    assert f"P25 {p25('JEDM')}" in text
+    assert f"median {ANCHORS['venues']['JEDM']['median']}" in text
     assert "at or above the 25th percentile" in text
 
 
