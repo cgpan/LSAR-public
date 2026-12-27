@@ -1,6 +1,6 @@
-# QMAR — Quantitative Methods Auto-Reviewer (`v2.0.0`)
+# QMAR — Quantitative Methods Auto-Reviewer (`v2.1.0`)
 
-**QMAR (`v2.0.0`)** — upgraded and rebranded from **LSAR (`v0.4`, Learning Science Auto-Reviewer)** — is a strict, non-Goodhartable, specificity-calibrated external gatekeeper for **both human-authored and AI-generated quantitative research papers** across **3 tracks** (`empirical`, `methodology`, `meta_analysis`) and **20 target journals** (+ 3 legacy conferences = **23 venues total**).
+**QMAR (`v2.1.0`)** — upgraded and rebranded from **LSAR (`v0.4`, Learning Science Auto-Reviewer)** — is a strict, non-Goodhartable, specificity-calibrated external gatekeeper for **both human-authored and AI-generated quantitative research papers** across **3 tracks** (`empirical`, `methodology`, `meta_analysis`) and **20 target journals** (+ 3 legacy conferences = **23 venues total**).
 
 > **Backwards compatibility preserved:** All legacy `lsar` Python imports (`from lsar.pipeline import LSARPipeline`), `lsar` CLI scripts, `config.yaml`, `calibration/anchors_edm.yaml`, and `QMAR_HOME -> QMARS_LSAR_HOME -> LSAR_HOME` environment variables continue working without modification.
 
@@ -8,21 +8,23 @@
 
 ## Five-Gate Non-Compensatory Architecture
 
-Raw numeric LLM review averages are vulnerable to compensatory averaging (where fluent prose masks fatal methodological flaws, unverified displayed numbers, or citation stuffing). QMAR `v2.0.0` replaces one-sided numeric averaging with a **fail-closed Five-Gate pipeline**:
+Raw numeric LLM review averages are vulnerable to compensatory averaging (where fluent prose masks fatal methodological flaws, unverified displayed numbers, or citation stuffing). QMAR `v2.1.0` replaces one-sided numeric averaging with a **fail-closed Five-Gate pipeline**:
 
 ```
 PDF ─► [Gate 1] $0.00 Forensic Pre-Gate ─► [Gate 2] Blind De-Fingerprinter ─► [Gate 3] Sequential Multi-Persona Panel ─► [Gate 4] Non-Compensatory Editorial Veto ─► [Gate 5] Two-Sided MFRM Credible Lower Bound ─► QMAR_Gate_Report.{json,md}
 ```
 
 1. **Gate 1 — `$0.00` Deterministic Anti-AI-Slop Forensic Pre-Gate (`qmar/forensics/`):**
-   - *Internal Statistical & Arithmetic Consistency (`stat_consistency.py`):* Audits in-text and tabular $(t, F, z, \chi^2, df, p)$ tuples, confidence-interval containment, PRISMA 2020 stage conservation, and Abstract-vs-Body headline estimate drift.
-   - *Citation Existence, Entailment & Anti-Padding (`citation_entailment.py`):* Stratified DOI verification across Crossref + global `doi.org` Handle Registry (supporting DataCite/OSF/Zenodo/CRAN/arXiv DOIs), retraction checks, and paragraph-to-bibliography topical entailment to catch peripheral citation stuffing.
+   - *Internal Statistical & Arithmetic Consistency (`stat_consistency.py`):* Recalculates the $t$, $F$, $z$ and $\chi^2$ tests and 95% confidence intervals written out in the text, and checks PRISMA 2020 stage conservation and Abstract-vs-Body headline estimate drift. Numbers spread over table columns aren't recalculated.
+   - *Citation Existence, Entailment & Anti-Padding (`citation_entailment.py`):* Looks up as many as 15 DOIs per paper in Crossref and the global `doi.org` Handle Registry (supporting DataCite/OSF/Zenodo/CRAN/arXiv DOIs), compares each registered title with the reference, checks for retractions, and scores paragraph-to-bibliography topical entailment to catch peripheral citation stuffing. References without a DOI are not looked up.
    - *Drafting Artifact & Redundancy Scanner (`artifact_scanner.py`):* Detects cross-section 6-gram boilerplate repetition, unresolved placeholders, duplicate LaTeX labels, confirmatory-vs-exploratory self-contradictions, and self-reported unverified computations.
-   - *Optional Sandboxed Replication Replay (`replication_replay.py`):* Re-executes `replication_package/` scripts in an isolated temporary directory when provided and diffs reproduced estimates against manuscript prose/tables.
+   - *Optional Replication Replay (`replication_replay.py`):* Re-runs `replication_package/` scripts in a temporary copy of the folder when provided and diffs reproduced estimates against manuscript prose/tables. This is not a security sandbox: the scripts run with your user rights, so only replay packages you trust.
+   - *Status:* `CLEAN` means the checks ran and found nothing. If the references can't be read, print no DOIs, or can't be looked up, or if most reported statistics can't be recalculated, the status is `INCOMPLETE` and the report names what was not checked. `INCOMPLETE` does not block a pass by itself, but the pass is labelled.
 2. **Gate 2 — Blind Format-De-Fingerprinting Normalizer (`defingerprinter.py`):**
-   - Strips generator watermarks, institutional repository cover sheets, publisher mastheads, running heads, emails, ORCIDs, and funding disclosures so human published papers, preprints, and AI-generated manuscripts enter Gate 3 in an identical origin-blinded Markdown representation (`MAX_BLINDED_CHARS = 280,000`).
+   - Strips generator watermarks, institutional repository cover sheets, publisher mastheads, running heads, emails, ORCIDs, and funding disclosures, and gives human published papers, preprints, and AI-generated manuscripts the same Markdown format before Gate 3 (`MAX_BLINDED_CHARS = 280,000`).
+   - Blinding is best effort. Author names, the paper's own DOI, and journal names can remain in the text, and a referee model may recognise a published paper.
 3. **Gate 3 — Sequential Multi-Persona Adversarial Referee Panel (`qmar/panel.py`, `qmar/rubrics.py`):**
-   - Defaults to `$0.00` subscription-authenticated **Claude Code CLI** (`CLAUDE_BACKEND=cli`, exact `claude-sonnet-5-6` primary judge and `claude-haiku-5-5` auxiliary classifier, `CLAUDE_CLI_MAX_CONCURRENCY=1`, `CLAUDE_ALLOW_PAID_FALLBACK=false`) with `k=3` orthogonal referee personas (adaptive escalation to `k=5` in borderline intervals) and opt-in `--panel cross-family` secondary model support.
+   - Defaults to `$0.00` subscription-authenticated **Claude Code CLI** (`CLAUDE_BACKEND=cli`, exact `claude-sonnet-5-6` primary judge and `claude-haiku-5-5` auxiliary classifier, `CLAUDE_CLI_MAX_CONCURRENCY=1`, `CLAUDE_ALLOW_PAID_FALLBACK=false`) with `k=3` orthogonal referee personas (adaptive escalation to `k=5` in borderline intervals). Opt-in `--panel cross-family` gives the third referee to a second provider (DeepSeek by default); it needs that provider's API key, is billed, and was not part of the calibration.
 4. **Gate 4 — Fail-Closed Non-Compensatory Editorial Veto (`qmar/veto.py`):**
    - Requires `forensics.status != "HARD_FAIL"`, prose-reconciled categorical verdicts with `>= 2/3` `ACCEPT` or `MINOR_REVISION`, **zero** consensus `FATAL` blocking defects, and every non-compensatory core dimension median clearing the venue floor (`6.5` on flagship journals, `6.0` on specialty journals, `5.5` on conferences).
 5. **Gate 5 — Two-Sided Contrastive Many-Facet Rasch (`MFRM`) Calibration (`qmar/calibration/mfrm.py`):**
@@ -32,7 +34,7 @@ PDF ─► [Gate 1] $0.00 Forensic Pre-Gate ─► [Gate 2] Blind De-Fingerprint
 
 ## Supported Venues (20 QMARS Journals + 3 Legacy Conferences)
 
-Wave-1 two-sided MFRM empirical calibration (`60` anchors = `6` published OA positives + `4` hard negatives [`N-A` stalled preprints, `N-B` fatal-flaw perturbations, `N-C` polished AI-slop decoys] per venue; [`calibration/anchors_qmar_v2.yaml`](calibration/anchors_qmar_v2.yaml)):
+Wave-1 two-sided MFRM empirical calibration (`60` anchors = `6` published OA positives + `4` contrast manuscripts per venue: `N-A` one unpublished manuscript, identity withheld; `N-B` two published papers with planted fatal flaws; `N-C` one generated decoy; [`calibration/anchors_qmar_v2.yaml`](calibration/anchors_qmar_v2.yaml)). In the table, "Hard-Neg FPR" is the share of those four that cleared the cutoff:
 
 | Venue Key | Full Journal / Conference Name | Default Track | Tier / Floor | QMAR v2 Two-Sided MFRM Gate (`tau_v`) | ROC AUC | Hard-Neg FPR |
 |---|---|---|---|---|---|---|
@@ -58,11 +60,17 @@ Wave-1 two-sided MFRM empirical calibration (`60` anchors = `6` published OA pos
 | `EDM` | *Int. Conf. on Educational Data Mining* | `empirical` | Conference (`5.5`) | Legacy P25 `6.30` (`anchors_edm.yaml`) | — | — |
 | `LAK` / `AIED` / `L@S` | Legacy Learning Science Conferences | `empirical` | Conference (`5.5`) | Advisory | — | — |
 
+**How to read these numbers**
+
+- Each calibrated row rests on 10 papers, and the same 10 set the cutoff and produced the AUC and false-positive rate. Expect weaker performance on new papers.
+- QMAR scores harshly. None of the 36 published articles in the calibration set would pass all five gates, because their scores fall below the dimension floors. A `FAIL` is a list of issues to check, not proof that a paper is unpublishable.
+- Venues marked Advisory or Legacy have no v2 cutoff, so the gate never returns a pass for them. Use those reports as feedback only.
+
 ---
 
 ## Setup & Subscription `CLAUDE_BACKEND=cli` Safeguards
 
-Requires Python >= 3.10 and an authenticated local [Claude Code CLI](https://claude.com/claude-code) (`claude >= 2.1.284`, `claude auth login`) for `$0.00` subscription operation (or explicit `CLAUDE_BACKEND=api` when paid API usage is desired).
+Requires Python >= 3.11 and an authenticated local [Claude Code CLI](https://claude.com/claude-code) (`claude >= 2.1.284`, `claude auth login`) for `$0.00` subscription operation (or explicit `CLAUDE_BACKEND=api` when paid API usage is desired).
 
 ```bash
 pip install -r requirements.txt
@@ -95,7 +103,7 @@ python -m qmar calibrate --records-dir outputs/qmar_v2_wave1_calibration --fpr-c
 # 5. Surgically re-anchor a single venue
 python -m qmar reanchor --venue JEBS --records-dir outputs/jebs_reanchor --write
 
-# 6. Cryptographic/schema & fail-closed invariant verification on a gate report
+# 6. Check that a gate report is internally consistent (does not prove who produced it)
 python -m qmar verify-gate --report outputs/run_01/QMAR_Gate_Report.json
 ```
 
@@ -104,7 +112,7 @@ python -m qmar verify-gate --report outputs/run_01/QMAR_Gate_Report.json
 ## Development & Public-Repo Hygiene
 
 ```bash
-pytest tests/ -q                        # 465 unit tests (444 legacy LSAR + 21 QMAR v2)
+pytest tests/ -q                        # 511 unit tests (444 legacy LSAR + 67 QMAR v2)
 ruff check qmar/ tests/
 python scripts/audit_public_paths.py    # pre-publication hygiene gate (0 findings required)
 ```

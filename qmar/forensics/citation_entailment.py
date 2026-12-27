@@ -2,7 +2,9 @@
 
 Catches two orthogonal failure modes in AI-generated and low-quality manuscripts:
   1. Citation Hallucination / Retraction: Verifies sampled/DOI-carrying references
-     against Crossref (with polite disk cache) and flags retracted or non-resolving works.
+     against Crossref (with polite disk cache) and flags retracted or non-resolving works, and
+     DOIs whose registered title is a different work from the one the reference describes.
+     Anything that could not be looked up is reported as `NOT_CHECKED`, never as a pass.
   2. Peripheral Citation Stuffing & Ungrounded Dumps: Scores semantic/lexical entailment
      between every reference in the Bibliography, the manuscript's domain/abstract, and
      its citing paragraph(s), flagging off-topic methodological padding (e.g., stuffing
@@ -16,6 +18,8 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
+import unicodedata
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -238,6 +242,54 @@ def _parse_reference_entry(raw: str, idx: int) -> dict[str, Any]:
     }
 
 
+def _squash(text: str) -> str:
+    """Lower-case letters and digits only, so line breaks and hyphenation cannot hide a word."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return re.sub(r"[^a-z0-9]", "", decomposed.lower())
+
+
+def _registered_title_matches(
+    registered_title: str, reference_text: str, neighbours: str = ""
+) -> bool | None:
+    """Does the reference describe the work its DOI is registered to?
+
+    Returns None when there is too little to judge: a very short registered title, or an entry that
+    is only a fragment of a reference (PDF line breaks often strand a DOI on its own line). The
+    reference passes when at least half of the title's distinctive words appear in it or in the
+    entries next to it, which tolerates subtitles, imperfect PDF text and badly split lists, but not
+    a different paper.
+    """
+    own_text = re.sub(r"\]\([^)]*\)|https?://\S+|10\.\d{4,9}/\S+", " ", reference_text or "")
+    if len(_tokenize_content(own_text)) < 5 or not _YEAR_RE.search(own_text):
+        return None
+    decomposed = unicodedata.normalize("NFKD", re.sub(r"<[^>]+>", " ", registered_title or ""))
+    ascii_title = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    words = list(dict.fromkeys(_tokenize_content(ascii_title)))
+    if len(words) < 3:
+        return None
+    haystack = _squash(f"{neighbours} {reference_text}")
+    return sum(w in haystack for w in words) / len(words) >= 0.5
+
+
+def _reference_list_not_split(references_raw: list[str]) -> str:
+    """Explain why the reference list looks unreadable, or return an empty string."""
+    if not references_raw:
+        return "No reference list could be read, so no reference was checked."
+    lumped = [
+        r
+        for r in references_raw
+        if len({d.lower().rstrip(").,;*_") for d in _DOI_RE.findall(r)}) >= 4
+        or len(re.findall(r"\((?:19|20)\d{2}[a-z]?\)", r)) >= 6
+    ]
+    if lumped and sum(map(len, lumped)) >= 0.5 * sum(map(len, references_raw)):
+        return (
+            f"The reference list could not be split into entries ({len(references_raw)} found, but "
+            "most of the text sits in entries that hold several works), so most references were "
+            "not checked."
+        )
+    return ""
+
+
 def _load_citation_cache(cache_path: Path | None) -> dict[str, Any]:
     if cache_path is None or not cache_path.is_file():
         return {}
@@ -268,12 +320,12 @@ def _verify_doi_crossref(
     if key in cache:
         return dict(cache[key])
     url = f"https://api.crossref.org/works/{doi}"
+    headers = {"User-Agent": f"QMAR/2.1.0 (mailto:{contact})"}
     try:
-        resp = httpx.get(
-            url,
-            timeout=5.0,
-            headers={"User-Agent": f"QMAR/2.0.0 (mailto:{contact})"},
-        )
+        resp = httpx.get(url, timeout=5.0, headers=headers)
+        if resp.status_code == 429 or resp.status_code >= 500:
+            time.sleep(1.0)
+            resp = httpx.get(url, timeout=5.0, headers=headers)
         if resp.status_code == 404:
             # Crossref only indexes Crossref-registered DOIs; DataCite / OSF / Zenodo / CRAN /
             # arXiv / mEDRA DOIs return 404 on Crossref while resolving globally on doi.org.
@@ -281,19 +333,22 @@ def _verify_doi_crossref(
                 h_resp = httpx.get(
                     f"https://doi.org/api/handles/{doi}",
                     timeout=4.0,
-                    headers={"User-Agent": f"QMAR/2.0.0 (mailto:{contact})"},
+                    headers=headers,
                 )
                 if h_resp.status_code == 200 and (h_resp.json() or {}).get("responseCode") == 1:
                     res = {"exists": True, "retracted": False, "title": "", "agency": "doi_handle"}
                     cache[key] = res
                     return res
+                if h_resp.status_code not in {200, 404}:
+                    return {"exists": None, "unchecked_http": h_resp.status_code}
             except Exception:  # noqa: BLE001
-                pass
+                # Crossref does not know this DOI and doi.org did not answer: unknown, not missing.
+                return {"exists": None, "network_skipped": True}
             res = {"exists": False, "retracted": False, "title": ""}
             cache[key] = res
             return res
         if resp.status_code != 200:
-            return {"exists": True, "retracted": False, "unchecked_http": resp.status_code}
+            return {"exists": None, "unchecked_http": resp.status_code}
         msg = (resp.json() or {}).get("message") or {}
         titles = msg.get("title") or []
         updates = msg.get("update-to") or []
@@ -313,7 +368,7 @@ def _verify_doi_crossref(
         cache[key] = res
         return res
     except Exception:  # noqa: BLE001
-        return {"exists": True, "retracted": False, "network_skipped": True}
+        return {"exists": None, "network_skipped": True}
 
 
 def audit_citation_entailment(
@@ -333,12 +388,23 @@ def audit_citation_entailment(
     """Audit bibliography integrity, retraction flags, and paragraph-to-citation entailment."""
     findings: list[ForensicFinding] = []
     parsed_refs = [_parse_reference_entry(r, i + 1) for i, r in enumerate(references_raw)]
+
+    def _not_checked(code: str, message: str) -> None:
+        findings.append(
+            ForensicFinding(
+                code=code, module="citation_entailment", severity="NOT_CHECKED", message=message
+            )
+        )
+
+    unreadable = _reference_list_not_split(references_raw)
+    if unreadable:
+        _not_checked("REFERENCES_NOT_READ", unreadable)
     if not parsed_refs:
-        return findings, {"n_references": 0}
+        return findings, {"n_references": 0, "n_doi_checked": 0, "n_titles_compared": 0}
 
     # Separate body text (before References heading) from bibliography
     ref_hdr = re.search(
-        r"^(?:#{1,4}\s*)?(?:\*{0,2})(?:\d+\.?\s+)?(?:References|Bibliography|Literature\s+Cited)(?:\s+and\s+Notes)?(?:\*{0,2})\s*$",
+        r"^(?:#{1,6}\s*)?(?:\*{0,2})(?:\d+\.?\s+)?(?:References|Bibliography|Literature\s+Cited)(?:\s+and\s+Notes)?(?:\*{0,2})\s*$",
         markdown_text or "",
         re.IGNORECASE | re.MULTILINE,
     )
@@ -351,9 +417,18 @@ def audit_citation_entailment(
 
     # 1. Optional Crossref DOI existence & retraction audit
     n_doi_checked = 0
+    n_doi_sampled = 0
+    n_titles_compared = 0
     invalid_dois: list[str] = []
     retracted_dois: list[str] = []
-    if crossref_enabled:
+    title_mismatches: list[str] = []
+    if not crossref_enabled:
+        _not_checked(
+            "DOI_LOOKUP_SWITCHED_OFF",
+            f"DOI lookup is switched off, so none of the {len(parsed_refs)} references was "
+            "confirmed to exist.",
+        )
+    else:
         cache = _load_citation_cache(cache_path)
         doi_refs = [r for r in parsed_refs if r["doi"]]
         if len(doi_refs) > max_doi_checks and max_doi_checks > 1:
@@ -365,18 +440,52 @@ def audit_citation_entailment(
             sampled_doi_refs = [doi_refs[idx] for idx in dict.fromkeys(sampled_indices)]
         else:
             sampled_doi_refs = doi_refs
+        n_doi_sampled = len(sampled_doi_refs)
+        failures_in_a_row = 0
         for ref in sampled_doi_refs:
+            label = f"{ref['surname'].title()} ({ref['year']}) DOI:{ref['doi']}"
+            # After three failed lookups in a row the service is down; only the cache can still help.
+            offline = failures_in_a_row >= 3 and f"doi:{ref['doi'].lower()}" not in cache
+            ver = (
+                {"exists": None}
+                if offline
+                else _verify_doi_crossref(ref["doi"], cache, contact=contact)
+            )
+            if ver.get("exists") is None:
+                failures_in_a_row += 1
+                continue
+            failures_in_a_row = 0
             n_doi_checked += 1
-            ver = _verify_doi_crossref(ref["doi"], cache, contact=contact)
             if ver.get("exists") is False:
-                invalid_dois.append(f"{ref['surname'].title()} ({ref['year']}) DOI:{ref['doi']}")
-            elif ver.get("retracted") is True:
+                invalid_dois.append(label)
+                continue
+            if ver.get("retracted") is True:
                 # Only penalize if paper doesn't explicitly discuss it as retracted
                 if "retract" not in body_text.lower():
-                    retracted_dois.append(
-                        f"{ref['surname'].title()} ({ref['year']}) DOI:{ref['doi']}"
-                    )
+                    retracted_dois.append(label)
+            beside = references_raw[max(0, ref["index"] - 2) : ref["index"] + 1]
+            matches = _registered_title_matches(
+                str(ver.get("title") or ""), ref["raw"], " ".join(beside)
+            )
+            if matches is not None:
+                n_titles_compared += 1
+                if not matches:
+                    title_mismatches.append(f"{label} is registered as '{ver['title'][:80]}'")
         _save_citation_cache(cache_path, cache)
+
+        n_unreachable = n_doi_sampled - n_doi_checked
+        if not doi_refs:
+            _not_checked(
+                "NO_DOI_TO_LOOK_UP",
+                f"None of the {len(parsed_refs)} references carries a readable DOI, so none was "
+                "confirmed to exist.",
+            )
+        elif n_unreachable * 3 >= n_doi_sampled:
+            _not_checked(
+                "DOI_LOOKUP_UNAVAILABLE",
+                f"{n_unreachable} of {n_doi_sampled} sampled DOIs could not be looked up (no "
+                "connection, or the service refused). Run the check again later.",
+            )
 
     if n_doi_checked >= 4 and (len(invalid_dois) / n_doi_checked) >= hallucination_fail_threshold:
         findings.append(
@@ -402,6 +511,30 @@ def audit_citation_entailment(
                 evidence=" | ".join(invalid_dois[:3]),
                 capped_dimension="citation_entailment_and_literature_focus",
                 dimension_cap=5.5,
+            )
+        )
+
+    if title_mismatches:
+        # One or two can be a misprinted DOI, a translated title or a parsing slip, so they are
+        # reported without lowering any score. Half of the sample is a pattern.
+        severe = (
+            len(title_mismatches) >= 4 and len(title_mismatches) >= 0.5 * n_titles_compared
+        )
+        cap = 2.5 if severe else (5.5 if len(title_mismatches) >= 3 else None)
+        findings.append(
+            ForensicFinding(
+                code="DOI_BELONGS_TO_ANOTHER_WORK",
+                module="citation_entailment",
+                severity="HARD_FAIL" if severe else "MAJOR_WARNING",
+                message=(
+                    f"{len(title_mismatches)} of {n_titles_compared} DOIs compared are registered "
+                    "to a different title from the one in the reference."
+                ),
+                evidence=" | ".join(title_mismatches[:3]),
+                capped_dimension=(
+                    "citation_entailment_and_literature_focus" if cap is not None else None
+                ),
+                dimension_cap=cap,
             )
         )
 
@@ -624,8 +757,11 @@ def audit_citation_entailment(
 
     metrics = {
         "n_references": n_refs,
+        "n_doi_sampled": n_doi_sampled,
         "n_doi_checked": n_doi_checked,
+        "n_titles_compared": n_titles_compared,
         "n_invalid_dois": len(invalid_dois),
+        "n_title_mismatches": len(title_mismatches),
         "n_retracted_dois": len(retracted_dois),
         "n_peripheral_refs": len(peripheral_refs),
         "peripheral_padding_rate": round(peripheral_rate, 4),

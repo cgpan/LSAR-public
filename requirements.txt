@@ -6,8 +6,9 @@ PyYAML>=6.0.1
 python-dotenv>=1.0.0
 Jinja2>=3.1.4
 tenacity>=8.2.0
-PyMuPDF>=1.24.0
-pymupdf4llm>=0.0.10
+# Pinned: the calibration was run on the text these versions produce (see pyproject.toml).
+PyMuPDF==1.28.2
+pymupdf4llm==0.3.4
 arxiv>=2.1.0
 semanticscholar>=0.8.0
 fpdf2>=2.8.0

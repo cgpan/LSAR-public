@@ -7,8 +7,10 @@ from typing import Any, Literal
 
 TrackType = Literal["empirical", "methodology", "meta_analysis"]
 EditorialVerdict = Literal["ACCEPT", "MINOR_REVISION", "MAJOR_REVISION", "DESK_REJECT"]
-ForensicSeverity = Literal["HARD_FAIL", "MAJOR_WARNING", "INFO"]
-ForensicStatus = Literal["CLEAN", "MAJOR_WARNING", "HARD_FAIL"]
+#: `NOT_CHECKED` marks a check that could not run (nothing was found, but nothing was tested).
+ForensicSeverity = Literal["HARD_FAIL", "MAJOR_WARNING", "NOT_CHECKED", "INFO"]
+#: `INCOMPLETE`: no problem was found, but at least one check could not run. Never `CLEAN`.
+ForensicStatus = Literal["CLEAN", "INCOMPLETE", "MAJOR_WARNING", "HARD_FAIL"]
 GateVerdictStatus = Literal[
     "CERTIFIED_VENUE_GRADE",
     "FORENSIC_REJECT",
@@ -55,10 +57,29 @@ class ForensicReport:
     dimension_caps: dict[str, float] = field(default_factory=dict)
     hard_fail_codes: list[str] = field(default_factory=list)
 
+    @property
+    def not_checked_codes(self) -> list[str]:
+        """Checks that could not run; a report with any of these is never `CLEAN`."""
+        return list(dict.fromkeys(f.code for f in self.findings if f.severity == "NOT_CHECKED"))
+
+    def coverage_line(self) -> str:
+        """One plain sentence saying how much the pre-gate really looked at."""
+        cite = self.metrics.get("citation_entailment") or {}
+        stat = self.metrics.get("stat_consistency") or {}
+        return (
+            f"{cite.get('n_references', 0)} references read, "
+            f"{cite.get('n_doi_checked', 0)} DOIs looked up, "
+            f"{cite.get('n_titles_compared', 0)} titles compared, "
+            f"{stat.get('n_test_tuples_audited', 0)} test results and "
+            f"{stat.get('n_confidence_intervals_audited', 0)} intervals recalculated "
+            f"out of about {stat.get('n_statistics_reported', 0)} statistics in the text"
+        )
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "status": self.status,
             "hard_fail_codes": list(self.hard_fail_codes),
+            "not_checked_codes": self.not_checked_codes,
             "dimension_caps": {k: round(float(v), 2) for k, v in self.dimension_caps.items()},
             "metrics": dict(self.metrics),
             "findings": [f.to_dict() for f in self.findings],

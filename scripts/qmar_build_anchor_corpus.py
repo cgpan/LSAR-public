@@ -3,12 +3,13 @@
 
 Builds a pure 7-bit ASCII anchor manifest (`calibration/wave1_flagship_anchors_manifest.yaml`)
 across the 6 Flagship Priority Venues (or any specified subset of the 20 QMARS venues),
-combining verified open-access published positive articles (`positive`) with all 3 hard-negative
-strata (`neg_na` stalled/unaccepted preprints, `neg_nb` controlled fatal-flaw perturbations,
-`neg_nc` polished AI-slop decoys).
+combining verified open-access published positive articles (`positive`) with 3 lower comparison
+strata (`neg_na` unpublished manuscripts, identity withheld; `neg_nb` controlled fatal-flaw
+perturbations; `neg_nc` polished AI-slop decoys).
 
 Raw PDF files remain strictly gitignored under `calibration/corpus_pdfs/` and
-`calibration/negative_strata/raw_pdfs/`; only 7-bit ASCII metadata and SHA-256 digests are tracked.
+`calibration/negative_strata/raw_pdfs/`; only 7-bit ASCII metadata and SHA-256 digests are tracked,
+and neither an identifier nor a digest is tracked for `neg_na` manuscripts.
 """
 
 from __future__ import annotations
@@ -77,7 +78,7 @@ def main() -> int:
         )
         print(f"[{v_key}]   -> collected {len(pos)} positive PDFs")
 
-        print(f"[{v_key}] Fetching {args.na_per_venue} N-A stalled/unaccepted preprints...")
+        print(f"[{v_key}] Fetching {args.na_per_venue} N-A unpublished manuscripts...")
         na = fetch_naturalistic_negative_na(
             REPO_ROOT, v_key, count=args.na_per_venue, contact=contact
         )

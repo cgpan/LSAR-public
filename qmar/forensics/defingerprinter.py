@@ -1,6 +1,6 @@
 """Blind Format-De-Fingerprinting Normalizer (`qmar/forensics/defingerprinter.py`).
 
-Converts human published journal PDFs, unaccepted preprints, and AI/QMARS-generated
+Converts human published journal PDFs, unpublished manuscripts, and AI/QMARS-generated
 PDFs into an identical origin-blinded Markdown representation (`BlindedManuscript`)
 so downstream referee models evaluate substantive scientific merit rather than
 typographic origin, publisher mastheads, or generator watermarks.
@@ -8,8 +8,10 @@ typographic origin, publisher mastheads, or generator watermarks.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import re
+import sys
 from pathlib import Path
 
 from qmar.models import BlindedManuscript
@@ -181,7 +183,16 @@ def extract_pdf_to_raw_markdown(pdf_path: Path) -> tuple[str, int]:
     if not pdf_path.is_file():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
 
+    # PyMuPDF prints advice to stdout, which would corrupt `--json` output.
+    with contextlib.redirect_stdout(sys.stderr):
+        return _extract_pdf_to_raw_markdown(pdf_path)
+
+
+def _extract_pdf_to_raw_markdown(pdf_path: Path) -> tuple[str, int]:
     import fitz
+
+    if hasattr(fitz, "set_messages"):
+        fitz.set_messages(stream=sys.stderr)
 
     doc = fitz.open(str(pdf_path))
     page_count = len(doc)
@@ -222,6 +233,10 @@ def extract_pdf_to_raw_markdown(pdf_path: Path) -> tuple[str, int]:
         raw_md = "\n\n".join(blocks_out)
 
     return raw_md, page_count
+
+
+#: Markdown list marker in front of a reference entry (`- `, `* `, `\u2022 `).
+_LIST_ITEM_RE = re.compile(r"^(?:[-*\u2022\u25e6\u25aa]\s+)+(?=\S)")
 
 
 def _strip_repository_cover_page(text: str) -> tuple[str, bool]:
@@ -462,7 +477,7 @@ def _extract_title_abstract_sections_refs(
 
     references: list[str] = []
     ref_hdr = re.search(
-        r"^(?:#{1,4}\s*)?(?:\*{0,2})(?:\d+\.?\s+)?(?:References|Bibliography|Literature\s+Cited)(?:\s+and\s+Notes)?(?:\*{0,2})\s*$",
+        r"^(?:#{1,6}\s*)?(?:\*{0,2})(?:\d+\.?\s+)?(?:References|Bibliography|Literature\s+Cited)(?:\s+and\s+Notes)?(?:\*{0,2})\s*$",
         blinded_md,
         re.IGNORECASE | re.MULTILINE,
     )
@@ -470,7 +485,7 @@ def _extract_title_abstract_sections_refs(
         ref_tail = blinded_md[ref_hdr.end() :]
         # Stop at Appendix / Supplemental if after references
         app_hdr = re.search(
-            r"^(?:#{1,4}\s*|\*{2})?(?:Appendix|Supplementary|Online\s+Supplement)\b",
+            r"^(?:#{1,6}\s*|\*{2})?(?:Appendix|Supplementary|Online\s+Supplement)\b",
             ref_tail,
             re.IGNORECASE | re.MULTILINE,
         )
@@ -484,6 +499,10 @@ def _extract_title_abstract_sections_refs(
         )
         for raw_ln in ref_tail.splitlines():
             s = raw_ln.strip()
+            # Newer pymupdf4llm releases print every reference as a list item (`- Author, A. ...`).
+            is_list_item = bool(_LIST_ITEM_RE.match(s))
+            if is_list_item:
+                s = _LIST_ITEM_RE.sub("", s)
             if not s:
                 # Double-spaced PDFs put blank lines between EVERY wrapped line of one reference;
                 # do NOT flush on blank lines alone -- flush only when a genuine new entry starts!
@@ -499,6 +518,10 @@ def _extract_title_abstract_sections_refs(
                 )
                 or (cur and bool(re.search(r"(?:10\.\d{4,9}/|https?://|\d+[–\-]\d+\.?$)", cur[-1])))
             )
+            # A list item that carries its own year is a new entry even when the author name does not
+            # fit the pattern above (organisations, `van der ...`, a single surname).
+            if is_list_item and re.search(r"\b(?:19|20)\d{2}[a-z]?\b|\bin\s+press\b|\bn\.d\.", s):
+                starts_new = True
             if starts_new and cur:
                 joined = _join_reference_lines(cur)
                 if len(joined) >= 25:
@@ -571,7 +594,10 @@ def defingerprint_markdown(
     ack_pat = re.compile(
         r"\n(?:#{1,3}\s*|\*{2})(?:Acknowledgm?ents?|Funding(?:\s+Information)?|"
         r"Author\s+Contributions?|Declaration\s+of\s+Conflicting\s+Interests?)\*{0,2}\s*\n"
-        r"[\s\S]*?(?=\n(?:#{1,3}\s+|\*{2}(?:References|Bibliography|Appendix|\d+\.?\s+[A-Z]))|\Z)",
+        # Stop at the next heading. An undecorated `References` line counts as one; without it this
+        # pattern ran to the end of the file and deleted the whole reference list.
+        r"[\s\S]*?(?=\n(?:#{1,6}\s+|\*{2}(?:References|Bibliography|Appendix|\d+\.?\s+[A-Z])|"
+        r"[ \t]*(?:References|Bibliography|Literature\s+Cited|Appendix(?:\s+[A-Z0-9]{1,3})?)[ \t]*\n)|\Z)",
         re.IGNORECASE,
     )
     if ack_pat.search(text):

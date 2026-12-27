@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qmar"
-version = "2.0.0"
+version = "2.1.0"
 description = "Quantitative Methods Auto-Reviewer (QMAR) - strict, specificity-calibrated gatekeeper for empirical, methodological, and meta-analytic research"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [
     {name = "Chenguang Pan"},
@@ -22,8 +22,10 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "Jinja2>=3.1.4",
     "tenacity>=8.2.0",
-    "PyMuPDF>=1.24.0",
-    "pymupdf4llm>=0.0.10",
+    # Pinned: the calibration was run on the text these versions produce. Newer releases lay out
+    # tables and lists differently, so re-check the calibration before raising them.
+    "PyMuPDF==1.28.2",
+    "pymupdf4llm==0.3.4",
     "arxiv>=2.1.0",
     "semanticscholar>=0.8.0",
     "fpdf2>=2.8.0",
@@ -52,7 +54,7 @@ include = ["qmar*", "lsar*"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]

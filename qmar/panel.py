@@ -120,8 +120,13 @@ class JudgePanelClient:
         n_draws: int = 3,
         *,
         panel_mode: str | None = None,
+        n_initial: int | None = None,
     ) -> list[JudgeSpec]:
-        """Return ordered `JudgeSpec` sequence for `n_draws` sequential referee personas."""
+        """Return ordered `JudgeSpec` sequence for `n_draws` sequential referee personas.
+
+        `n_draws` includes the optional escalation draws. `n_initial` is the number of draws that
+        always run; the cross-family judge takes the last of those, so it is used in every review.
+        """
         panel_cfg = self.config.get("panel") or {}
         mode = (panel_mode or panel_cfg.get("mode") or "claude_cli").strip().lower()
         primary_model = str(panel_cfg.get("primary_model") or CLAUDE_SONNET_5_6).strip()
@@ -139,9 +144,13 @@ class JudgePanelClient:
                 panel_cfg.get("secondary_model")
                 or ("deepseek-chat" if sec_provider == "deepseek" else "gemini-2.5-pro")
             ).strip()
-            # Replace final draw (or add orthogonal draw) with the secondary model family
-            if len(specs) >= 2:
-                specs[-1] = JudgeSpec(provider=sec_provider, model=sec_model, effort=None)
+            # The last draw that always runs goes to the secondary model family. Assigning it to
+            # the last *possible* draw would leave it unused unless a review escalates to k_max.
+            n_always = min(len(specs), max(1, n_initial if n_initial is not None else len(specs)))
+            if n_always >= 2:
+                specs[n_always - 1] = JudgeSpec(
+                    provider=sec_provider, model=sec_model, effort=None
+                )
         return specs
 
     def generate_json(

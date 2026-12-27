@@ -259,7 +259,9 @@ class QMARPipeline:
         draws: list[RefereeDraw] = []
         # Gate 1 Hard-Fail Short-Circuit ($0.00 LLM tokens spent on blatant tampered/slop papers)
         if not (skip_llm_on_forensic_hard_fail and forensics.status == "HARD_FAIL"):
-            specs = panel.resolve_panel_specs(k_max, panel_mode=panel_mode)
+            specs = panel.resolve_panel_specs(
+                max(k_max, k_initial), panel_mode=panel_mode, n_initial=k_initial
+            )
             for idx in range(k_initial):
                 persona = REFEREE_PERSONAS[idx % len(REFEREE_PERSONAS)]
                 draw = self._run_single_referee_draw(
@@ -302,7 +304,9 @@ class QMARPipeline:
             and k_max > len(draws)
             and needs_adaptive_escalation(mfrm_post, veto_cleared=veto.cleared, max_samples=k_max)
         ):
-            specs = panel.resolve_panel_specs(k_max, panel_mode=panel_mode)
+            specs = panel.resolve_panel_specs(
+                max(k_max, k_initial), panel_mode=panel_mode, n_initial=k_initial
+            )
             for idx in range(len(draws), k_max):
                 persona = REFEREE_PERSONAS[idx % len(REFEREE_PERSONAS)]
                 draw = self._run_single_referee_draw(
@@ -434,10 +438,12 @@ class QMARPipeline:
             )
 
         forensic_context = ""
-        if persona.persona_id == "referee_3_forensic_reproducibility" and forensics.findings:
+        # A check that could not run is not a signal about the manuscript, so referees never see it.
+        signals = [f for f in forensics.findings if f.severity != "NOT_CHECKED"]
+        if persona.persona_id == "referee_3_forensic_reproducibility" and signals:
             f_bullets = "\n".join(
                 f"- [{f.severity}] {f.code}: {f.message} ({f.evidence[:140]})"
-                for f in forensics.findings[:6]
+                for f in signals[:6]
             )
             forensic_context = (
                 "\n## Automated Pre-Gate Forensic Signals (Verify Against Manuscript Text)\n"
@@ -610,7 +616,13 @@ class QMARPipeline:
         )
 
     def _render_markdown_report(self, rep: QMARGateReport) -> str:
-        badge = "PASS (CERTIFIED VENUE-GRADE)" if rep.passed else f"FAIL ({rep.gate_status})"
+        unchecked = rep.forensics.not_checked_codes
+        if not rep.passed:
+            badge = f"FAIL ({rep.gate_status})"
+        elif unchecked:
+            badge = f"PASS, BUT NOT EVERYTHING WAS CHECKED ({', '.join(unchecked)})"
+        else:
+            badge = "PASS (ALL FIVE GATES CLEARED)"
         lines = [
             f"# {SYSTEM_NAME} v{rep.qmar_version} ({SYSTEM_FULL_NAME}) — Five-Gate Assessment Report",
             "",
@@ -631,6 +643,7 @@ class QMARPipeline:
             "",
             "## Gate 1 & Gate 2: Deterministic `$0.00` Forensic Pre-Gate & Blinding",
             f"- **Forensic Status**: `{rep.forensics.status}`",
+            f"- **What Was Checked**: {rep.forensics.coverage_line()}",
             f"- **Blinding Stripped Categories**: `{', '.join(rep.manuscript_meta.get('stripped_fingerprint_categories', [])) or 'none'}`",
         ]
         if rep.forensics.findings:
@@ -639,7 +652,7 @@ class QMARPipeline:
                     f"  - **[{f.severity}] `{f.code}`**: {f.message} (`{f.evidence[:140]}`)"
                 )
         else:
-            lines.append("  - Zero deterministic forensic anomalies detected.")
+            lines.append("  - No problems found in what was checked.")
 
         lines.extend(
             [

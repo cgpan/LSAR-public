@@ -88,6 +88,7 @@ def _cmd_forensics(args: argparse.Namespace) -> int:
             f"words={blinded.word_count} refs={len(blinded.references_raw)} "
             f"findings={len(report.findings)}"
         )
+        print(f"  Checked: {report.coverage_line()}")
         for f in report.findings:
             print(f"  [{f.severity}] {f.code}: {f.message}")
     return 2 if report.status == "HARD_FAIL" else 0
@@ -306,6 +307,8 @@ def _cmd_verify_gate(args: argparse.Namespace) -> int:
             errors.append("Gate claims passed=True despite forensics.status == HARD_FAIL")
         if not veto.get("cleared"):
             errors.append("Gate claims passed=True despite veto.cleared == False")
+        if forensics.get("not_checked_codes") and forensics.get("status") == "CLEAN":
+            errors.append("Forensics claims CLEAN although some checks could not run")
         if not mfrm.get("venue_calibrated") or not mfrm.get("clears_cutoff"):
             errors.append("Gate claims passed=True without clearing calibrated MFRM cutoff")
     for call in billing.get("calls") or []:

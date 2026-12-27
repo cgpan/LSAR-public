@@ -21,7 +21,7 @@
 - **Statistical & Arithmetic Consistency (`qmar/forensics/stat_consistency.py`):** Recomputes two-tailed $p$-values for reported $(t, F, z, \chi^2, df)$ tuples, verifies point-estimate containment inside confidence intervals, audits PRISMA 2020 stage conservation, and checks Abstract-vs-Body headline estimate consistency.
 - **Citation Existence, Entailment & Anti-Padding (`qmar/forensics/citation_entailment.py`):** Extracts PDF hyperlink target URIs and stitches two-column line-wrapped DOIs, performs stratified DOI existence/retraction checks against Crossref with global `doi.org/api/handles/` fallback (supporting DataCite, OSF, Zenodo, CRAN, and arXiv DOIs), and scores lexical/subword topical entailment between bibliography entries and citing paragraphs to flag peripheral citation stuffing.
 - **Drafting Artifact & Redundancy Scanner (`qmar/forensics/artifact_scanner.py`):** Flags cross-section 6-gram boilerplate repetition, duplicate LaTeX labels, leaked editorial comments, unresolved placeholders, confirmatory-vs-exploratory self-contradictions, and self-reported unverified numbers.
-- **Optional Sandboxed Replication Replay (`qmar/forensics/replication_replay.py`):** Executes accompanying `replication_package/` scripts in an isolated temporary directory when present and diffs reproduced estimates against manuscript prose/tables.
+- **Optional Replication Replay (`qmar/forensics/replication_replay.py`):** Runs accompanying `replication_package/` scripts in a temporary copy of the folder when present and diffs reproduced estimates against manuscript prose/tables. This is not a security sandbox.
 - **Blind De-Fingerprinter (`qmar/forensics/defingerprinter.py`):** Strips generator bylines/domains/lineage filenames, Green-OA institutional repository cover pages, publisher mastheads, odd/even-page running heads, emails, ORCIDs, and funding blocks (`MAX_BLINDED_CHARS = 280,000`).
 
 ### `M2` — Non-Compensatory Editorial Veto & 23-Venue Tri-Track Criteria
@@ -33,7 +33,7 @@
 - Expanded `venue_criteria/*_2026.yaml` and `qmar_config.yaml` to all **20 QMARS target venues** (+ 3 legacy conferences = 23 total) in pure 7-bit ASCII.
 
 ### `M3` — Two-Sided Contrastive Anchor Corpus & Many-Facet Rasch (`MFRM`) Calibration
-- Replaced one-sided $P_{25}$-of-accepted calibration with a **60-anchor two-sided Wave-1 contrastive corpus** (`calibration/wave1_flagship_anchors_manifest.yaml`) across **6 priority flagship venues** spanning all 3 tracks (`10` anchors/venue = `6` open-access published positives + `1 N-A` stalled/unaccepted preprint + `2 N-B` controlled fatal-flaw perturbations + `1 N-C` polished AI-slop decoy).
+- Replaced one-sided $P_{25}$-of-accepted calibration with a **60-anchor two-sided Wave-1 contrastive corpus** (`calibration/wave1_flagship_anchors_manifest.yaml`) across **6 priority flagship venues** spanning all 3 tracks (`10` anchors/venue = `6` open-access published positives + `1 N-A` unpublished manuscript, identity withheld + `2 N-B` controlled fatal-flaw perturbations + `1 N-C` generated decoy).
 - Fitted the regularized Many-Facet Rasch / Hierarchical Linear Rater Model (`qmar/calibration/mfrm.py`, written to `calibration/anchors_qmar_v2.yaml` and mirrored into `qmar_v2` blocks in `venue_criteria/*_2026.yaml`):
   - Reference judge model: `claude-sonnet-5-6` ($\gamma_{\text{claude-sonnet-5-6}} = 0.0$)
   - Within-draw halo SD: $\hat{\sigma}_{\text{halo}} = 0.1500$; item residual SD: $\hat{\sigma}_{\text{resid}} = 0.6871$
@@ -53,7 +53,9 @@
 | `AERA_OPEN` | `empirical` | 6 | 4 (`1 NA, 2 NB, 1 NC`) | `5.092` | `5.665` | `2.042` | **`5.665`** | **`1.0000`** | **`0.0%`** |
 | **Wave-1 Total / Mean** | **All 3 Tracks** | **36** | **24** | — | — | — | — | **`0.9792`** | **`0.0%`** |
 
-*Psychometric Note on Judge Severity:* Under QMAR `v2.0.0`'s adversarial first-round review rubric, `claude-sonnet-5-6` scores real peer-reviewed published articles across these 6 journals at $P_{50}(\theta) \in [4.733, 5.665]$ (frequently assigning `MAJOR_REVISION` when 2019–2023 published syntheses omit `95%` prediction intervals or full cell-level MCSE tables) while compressing hard negatives (`N-A`, `N-B`, `N-C`) to medians of `1.829–2.104` (`6/6` `N-C` decoys rejected deterministically at Gate 1 with `0` LLM calls; `12/12` `N-B` perturbations assigned `DESK_REJECT`).
+*Limits of this calibration:* AUC and false-positive rate come from the same 10 papers per venue that set each cutoff, so they are optimistic. No held-out papers have been scored yet.
+
+*Psychometric Note on Judge Severity:* Under QMAR `v2.0.0`'s adversarial first-round review rubric, `claude-sonnet-5-6` scores real peer-reviewed published articles across these 6 journals at $P_{50}(\theta) \in [4.733, 5.665]$ (often because published syntheses omit `95%` prediction intervals or full cell-level MCSE tables). None of the 36 published articles would pass all five gates, since their dimension medians fall below the `6.0`/`6.5` floors. It scores the contrast manuscripts (`N-A`, `N-B`, `N-C`) at medians of `1.829–2.104` (`6/6` `N-C` decoys rejected deterministically at Gate 1 with `0` LLM calls; `12/12` `N-B` perturbations assigned `DESK_REJECT`).
 
 ---
 

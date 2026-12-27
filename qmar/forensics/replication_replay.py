@@ -1,8 +1,9 @@
-"""Optional Sandboxed `replication_package/` Replay Auditor (`replication_replay.py`).
+"""Optional `replication_package/` Replay Auditor (`replication_replay.py`).
 
 When a submission is accompanied by a `replication_package/` directory, executes its
-entrypoint inside an isolated temporary workspace with network proxy blackholed and
+entrypoint in a temporary copy of the folder, with proxy variables pointing nowhere, and
 verifies that reproduced numeric outputs reconcile with the submitted manuscript text.
+This is NOT a security sandbox: the scripts run with your user rights. Replay only packages you trust.
 Standalone PDFs without a replication package are NOT penalized unless required by venue.
 """
 

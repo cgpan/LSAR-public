@@ -1,8 +1,9 @@
 """Internal Statistical, Table & PRISMA Arithmetic Consistency Auditor (`stat_consistency.py`).
 
-Operates directly on extracted PDF text and tables (plus optional bundle JSONs when
-present) at `$0.00` LLM cost, catching fabricated or inconsistent statistics across
-both human/external AI PDFs and automated research bundles:
+Operates directly on extracted PDF text (plus optional bundle JSONs when present) at
+`$0.00` LLM cost, catching fabricated or inconsistent statistics across both human/external
+AI PDFs and automated research bundles. Numbers spread over table columns are not read. If
+most reported statistics cannot be recalculated, that is reported as `NOT_CHECKED`:
   1. Test-statistic vs. p-value recalculation (`t`, `F`, `z`, `chi2`) via `scipy.stats`.
   2. Point-estimate, SE, and 95% CI containment, symmetry (linear or log-ratio), and
      critical-value plausibility (`CI_EXCLUDES_POINT_ESTIMATE` -> `HARD_FAIL`).
@@ -51,30 +52,91 @@ _NUM = r"[-+\u2212\u2013]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
 # Inline APA/medical test tuples:
 # e.g., t(14.53) = 3.79, p = .0019 | F(2, 14.1) = 4.12, p = .039 | z = -2.45, p = .014
 _T_TUPLE_RE = re.compile(
-    rf"\bt\s*\(\s*(?P<df>{_NUM})\s*\)\s*=\s*(?P<stat>{_NUM})\s*[,;]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
+    rf"\bt\s*\(\s*(?P<df>{_NUM})\s*\)\s*=\s*(?P<stat>{_NUM})\s*[,;(]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
     re.IGNORECASE,
 )
 _F_TUPLE_RE = re.compile(
-    rf"\bF\s*\(\s*(?P<df1>{_NUM})\s*,\s*(?P<df2>{_NUM})\s*\)\s*=\s*(?P<stat>{_NUM})\s*[,;]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
+    rf"\bF\s*\(\s*(?P<df1>{_NUM})\s*,\s*(?P<df2>{_NUM})\s*\)\s*=\s*(?P<stat>{_NUM})\s*[,;(]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
     re.IGNORECASE,
 )
 _Z_TUPLE_RE = re.compile(
-    rf"\bz\s*=\s*(?P<stat>{_NUM})\s*[,;]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
+    rf"\bz\s*=\s*(?P<stat>{_NUM})\s*[,;(]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
     re.IGNORECASE,
 )
 _CHI2_TUPLE_RE = re.compile(
-    rf"(?:\bchi(?:-?square|\^2|2)|\u03c7\^?2?)\s*\(\s*(?:df\s*=\s*)?(?P<df>{_NUM})(?:\s*,\s*N\s*=\s*{_NUM})?\s*\)\s*=\s*(?P<stat>{_NUM})\s*[,;]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
+    rf"(?:\bchi(?:-?square|\^2|2)|\u03c7\^?2?)\s*\(\s*(?:df\s*=\s*)?(?P<df>{_NUM})(?:\s*,\s*N\s*=\s*{_NUM})?\s*\)\s*=\s*(?P<stat>{_NUM})\s*[,;(]\s*p\s*(?P<op>[=<>≤≥])\s*(?P<p>{_NUM})",
     re.IGNORECASE,
 )
 
-# Estimate + optional SE + 95% CI [L, U]:
-# e.g., g = 0.368, SE = 0.097, 95% CI [0.160, 0.575] or beta = -0.24 (95% CI [-0.41, -0.07])
-_EST_CI_RE = re.compile(
-    rf"\b(?P<label>g|d|r|z|beta|\u03b2|OR|RR|HR|ATE|ATT|estimate|mean|diff)\s*=\s*(?P<est>{_NUM})"
-    rf"(?:[^.\n;{{}}()\[\]]{{0,55}}?\bSE\s*=\s*(?P<se>{_NUM}))?"
-    rf"[^.\n;{{}}]*?\b95%\s*CI\s*[:=]?\s*[\[\(]\s*(?P<lo>{_NUM})\s*(?:,|to|;)\s*(?P<hi>{_NUM})\s*[\]\)]",
-    re.IGNORECASE,
+# Estimate, then 95% CI [L, U], with only other statistics or plain words between them:
+# e.g., g = 0.368, SE = 0.097, 95% CI [0.160, 0.575] or beta = -0.24 (95% CI [-0.41, -0.07]).
+# Upper and lower case differ on purpose: `r` is a correlation, `R = 1,900` a number of replications.
+_LETTER = r"[A-Za-z\u00b5\u0391-\u03c9]"
+_ESTIMATE = (
+    r"(?:g|d|r|beta|\u03b2|OR|RR|HR|ATE|ATT|[Ee]stimate|[Mm]ean|[Dd]iff"
+    # any letter with a hat, which LaTeX puts beside it, and its subscript: `\u00b5 \u02c6PEESE`, `\u03b2 [\u02c6] 0`
+    rf"|(?:\u02c6\s*{_LETTER}|{_LETTER}\s*(?:\u02c6|\[\u02c6\]))(?:\s?[A-Za-z0-9-]{{1,9}}|\s?\([^()\n]{{1,8}}\))?)"
 )
+_EST_CI_RE = re.compile(
+    rf"(?<!\w)(?P<label>{_ESTIMATE}|z)\s*=\s*(?P<est>{_NUM})"
+    # a line may end after a comma, bracket or equals sign (double-spaced manuscripts)
+    rf"(?P<between>(?:(?!(?<!\w){_ESTIMATE}\s*=)(?:[^.\n;{{}}]|\.(?=\d)|(?<=[,(= ])\n+)){{0,160}}?)"
+    rf"\b95\s?%\s*(?i:CI)\s*[:=]?\s*[\[\(]\s*(?P<lo>{_NUM})\s*(?:,|to|;)\s*(?P<hi>{_NUM})\s*[\]\)]"
+)
+# Statistics that may stand between an estimate and its interval, such as `SE_CR2 = 0.10, p = .002`.
+_COMPANION_RE = re.compile(
+    rf"\b(?P<name>SE|SD|df|t|z|p|k|n|N|K|M)\b\s*(?:[A-Za-z0-9]{{1,8}}\s*)?(?:\(\s*{_NUM}\s*\)\s*)?"
+    rf"[=<>\u2264\u2265]\s*(?P<value>{_NUM})"
+)
+# Reported intervals and p-values, whether or not they can be recalculated. Asking for a comma or
+# bracket before `p` leaves out table notes such as `* p < .05. ** p < .01.`
+_REPORTED_RE = re.compile(
+    rf"\bCI\b[^\[(\n]{{0,12}}[\[(]\s*{_NUM}\s*(?:,|to|;|\u2013)\s*{_NUM}\s*[\])]"
+    rf"|[,;(]\s*p\s*[=<>\u2264\u2265]\s*{_NUM}"
+)
+#: The audit counts as not run when it recalculated less than this share of the reported statistics,
+#: unless the text reports only a few of them.
+MIN_RECALCULATED_SHARE: float = 0.2
+MIN_REPORTED_STATISTICS: int = 5
+
+
+def _plain_statistics(text: str) -> str:
+    """Undo Markdown emphasis, superscripts and LaTeX spacing so that statistics can be read.
+
+    APA style sets test letters in italics, which PDF conversion renders as `_t_ (38) = 2.10,
+    _p_ = .04` or `_\u03c7_ [2] (4) = 20.18`. LaTeX also takes decimal points and minus signs from an
+    italic font, so `g = 0.37, p < .001` arrives as `_g_ = 0 _._ 37, _p < ._ 001`. The underscores
+    count as letters in a regular expression, so without this step the audit silently skipped
+    every italic statistic and every LaTeX paper.
+    """
+    out = re.sub(r"(?<=\d)[ \t]*_\._[ \t]*(?=\d)", ".", text or "")
+    out = re.sub(r"_?\._[ \t]+(?=\d)", ".", out)
+    out = re.sub(r"([=<>\u2264\u2265][ \t]*)\.[ \t]+(?=\d{2})", r"\1.", out)
+    out = re.sub(r"(?<![A-Za-z0-9*_])[*_]{1,3}(?=\S)", "", out)
+    out = re.sub(r"(?<=\S)[*_]{1,3}(?![A-Za-z0-9])", "", out)
+    out = re.sub(r"([=<>\u2264\u2265(\[,;][ \t]*)([\u2212\u2013-])[ \t]+(?=\.?\d)", r"\1\2", out)
+    return re.sub(r"\u03c7\s*(?:\u00b2|\[\s*2\s*\]|\^\s*\{?2\}?)", "\u03c72", out)
+
+
+def _join_wrapped_lines(text: str) -> str:
+    """Join lines that a PDF only wrapped, leaving paragraphs, headings, lists and tables alone."""
+    return re.sub(r"(?<![\n|])\n(?![\n|#>]|[-*\u2022] )", " ", text)
+
+
+def _lost_minus_sign_explains(est: float, lo: float, hi: float) -> bool:
+    """Would restoring minus signs turn this into an ordinary interval centred on the estimate?
+
+    PDF text often drops the minus glyph (`[\u22120.32, 0.23]` becomes `[0.32, 0.23]`). Only a repair that
+    is symmetric within rounding counts, so an interval that is simply wrong is still a hard fail.
+    """
+    for s_est in (1, -1):
+        for s_lo in (1, -1):
+            for s_hi in (1, -1):
+                e, a, b = s_est * est, s_lo * lo, s_hi * hi
+                half = 0.5 * (b - a)
+                if half > 0 and abs(e - 0.5 * (a + b)) <= 0.05 * half + 0.0051:
+                    return True
+    return False
 
 
 def _check_p_consistency(
@@ -135,7 +197,8 @@ def audit_statistical_consistency(
 ) -> tuple[list[ForensicFinding], dict[str, Any]]:
     """Run deterministic internal statistical, CI, and PRISMA arithmetic checks."""
     findings: list[ForensicFinding] = []
-    text = markdown_text or ""
+    raw_text = markdown_text or ""  # keeps the heading markers that section lookups rely on
+    text = _join_wrapped_lines(_plain_statistics(raw_text))
 
     n_tests_checked = 0
     decision_inversions: list[str] = []
@@ -262,18 +325,34 @@ def audit_statistical_consistency(
     # 5. Point-Estimate, SE & 95% CI Consistency
     n_cis_checked = 0
     ci_exclusions: list[str] = []
+    lost_minus: list[str] = []
     se_mismatches: list[str] = []
     for m in _EST_CI_RE.finditer(text):
         label = m.group("label").upper()
         est = _parse_float(m.group("est"))
-        se = _parse_float(m.group("se")) if m.group("se") else None
         lo = _parse_float(m.group("lo"))
         hi = _parse_float(m.group("hi"))
         if est is None or lo is None or hi is None:
             continue
+        between = m.group("between")
+        if "." in _COMPANION_RE.sub("", between):
+            continue  # an unknown number stands in between, so the interval may belong to that one
+        if label == "Z" and not lo <= est <= hi:
+            continue  # a test statistic (`z = 3.51, 95% CI [0.19, 0.65]`), not the estimate
+        se = next(
+            (
+                _parse_float(c.group("value"))
+                for c in _COMPANION_RE.finditer(between)
+                if c.group("name") == "SE"
+            ),
+            None,
+        )
         n_cis_checked += 1
         if lo > hi + 1e-6 or est < lo - 0.015 or est > hi + 0.015:
-            ci_exclusions.append(m.group(0).strip())
+            if label not in {"OR", "RR", "HR"} and _lost_minus_sign_explains(est, lo, hi):
+                lost_minus.append(m.group(0).strip())
+            else:
+                ci_exclusions.append(m.group(0).strip())
             continue
         if se is not None and se > 1e-6 and label not in {"OR", "RR", "HR"}:
             half_width = 0.5 * (hi - lo)
@@ -297,6 +376,19 @@ def audit_statistical_consistency(
                 evidence=" | ".join(ci_exclusions[:3]),
                 capped_dimension="empirical_or_synthesis_rigor",
                 dimension_cap=2.5,
+            )
+        )
+    if lost_minus:
+        findings.append(
+            ForensicFinding(
+                code="CI_SIGN_UNCLEAR",
+                module="stat_consistency",
+                severity="MAJOR_WARNING",
+                message=(
+                    f"{len(lost_minus)} confidence interval(s) fit their estimate only if a minus "
+                    "sign is missing. It may have been lost in the PDF text or misprinted: check by eye."
+                ),
+                evidence=" | ".join(lost_minus[:3]),
             )
         )
     if se_mismatches:
@@ -412,23 +504,24 @@ def audit_statistical_consistency(
         # Exclude the Abstract section itself when searching body/tables
         abs_hdr = re.search(
             r"^(?:#{1,3}\s*)?\*{0,2}Abstract\*{0,2}[:.]?\s*$",
-            text,
+            raw_text,
             re.IGNORECASE | re.MULTILINE,
         )
         if abs_hdr:
-            after_hdr = text[abs_hdr.end() :]
+            after_hdr = raw_text[abs_hdr.end() :]
             next_sec = re.search(
                 r"\n(?:#{1,3}\s+\S|\*{2}(?:\d+\.?\s+)?[A-Z][^*\n]{2,70}\*{2})",
                 after_hdr,
             )
             body_after_abs = after_hdr[next_sec.start() :] if next_sec else after_hdr
-        elif abstract[:30] in text:
-            body_after_abs = text[text.find(abstract[:30]) + len(abstract) :]
+        elif abstract[:30] in raw_text:
+            body_after_abs = raw_text[raw_text.find(abstract[:30]) + len(abstract) :]
         else:
-            body_after_abs = text
+            body_after_abs = raw_text
+        body_after_abs = _plain_statistics(body_after_abs)
         for am in re.finditer(
             rf"\b(?P<lbl>g|d|r|OR|RR|HR|ATE|ATT)\s*=\s*(?P<val>{_NUM})",
-            abstract,
+            _plain_statistics(abstract),
         ):
             raw_val = _norm_num_str(am.group("val"))
             fval = _parse_float(raw_val)
@@ -457,7 +550,26 @@ def audit_statistical_consistency(
                     )
                 )
 
+    n_recalculated = n_tests_checked + n_cis_checked
+    n_reported = max(n_recalculated, sum(1 for _ in _REPORTED_RE.finditer(text)))
+    if (
+        n_reported >= MIN_REPORTED_STATISTICS
+        and n_recalculated < MIN_RECALCULATED_SHARE * n_reported
+    ):
+        findings.append(
+            ForensicFinding(
+                code="STATISTICS_NOT_RECALCULATED",
+                module="stat_consistency",
+                severity="NOT_CHECKED",
+                message=(
+                    f"Only {n_recalculated} of about {n_reported} reported p-values and confidence "
+                    "intervals came with enough detail to be recalculated."
+                ),
+            )
+        )
+
     metrics = {
+        "n_statistics_reported": n_reported,
         "n_test_tuples_audited": n_tests_checked,
         "n_decision_inversions": len(decision_inversions),
         "n_pvalue_warnings": len(p_warnings),

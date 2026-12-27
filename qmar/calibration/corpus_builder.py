@@ -8,8 +8,9 @@ Constructs a balanced two-sided anchor corpus per target venue:
   - `positive`: Legally open-access published peer-reviewed articles (`2020-2026`),
     reusing verified local `docs/journal_papers/` PDFs where available and fetching
     verified open-access PDFs via OpenAlex / Europe PMC / ERIC by exact journal ISSN.
-  - `neg_na`: Naturalistic unaccepted / long-stalled preprints (>= 3 years without
-    peer-reviewed journal DOI) or retracted quantitative articles.
+  - `neg_na`: Unpublished manuscripts by other researchers, used only as a lower
+    comparison point. Being unpublished is not a judgment of quality, so their identity
+    is never written to a tracked file (see `neg_na_entry`).
   - `neg_nb`: Controlled fatal-flaw perturbations of real blinded papers (track-specific
     fatal flaws: naive independence over nested effects, omitted 95% PI + I^2 fallacy,
     crippled strawman baselines + 2xMCSE overclaim, cross-sectional causal overclaims +
@@ -29,6 +30,7 @@ from typing import Any
 
 import fitz
 import httpx
+import yaml
 from fpdf import FPDF
 
 from qmar.forensics.defingerprinter import defingerprint_pdf
@@ -156,6 +158,49 @@ class AnchorManifestEntry:
 
 def _ascii_clean(s: str) -> str:
     return (s or "").encode("ascii", errors="ignore").decode("ascii").strip()
+
+
+#: What the public manifest says in place of an unpublished manuscript's identity.
+NEG_NA_WITHHELD = "withheld"
+NEG_NA_SOURCE_TYPE = "unpublished_manuscript"
+NEG_NA_NOTE = (
+    "Unpublished manuscript used as a lower comparison point. Identity withheld; "
+    "not a judgment of its quality."
+)
+#: Lives in the gitignored PDF folder, so it never reaches version control.
+NEG_NA_PRIVATE_INDEX = "calibration/negative_strata/raw_pdfs/neg_na_identities.private.yaml"
+
+
+def neg_na_entry(
+    root: Path, venue: str, track: str, idx: int, *, sha256: str, pages: int, identifier: str
+) -> AnchorManifestEntry:
+    """Return an `N-A` manifest row that does not identify the manuscript.
+
+    The file hash and identifier go to the private index only. A hash is an identity
+    too: anyone holding a copy of the manuscript could match it.
+    """
+    anchor_id = f"{venue}_NA_{idx:02d}"
+    index_path = root / NEG_NA_PRIVATE_INDEX
+    index: dict[str, Any] = {}
+    if index_path.is_file():
+        index = yaml.safe_load(index_path.read_text(encoding="utf-8")) or {}
+    known = index.get(anchor_id) or {}
+    if known.get("sha256") != sha256:  # keep the first identifier recorded for this file
+        index[anchor_id] = {"identifier": _ascii_clean(identifier), "sha256": sha256}
+        index_path.parent.mkdir(parents=True, exist_ok=True)
+        index_path.write_text(yaml.safe_dump(index, sort_keys=True), encoding="utf-8")
+    return AnchorManifestEntry(
+        anchor_id=anchor_id,
+        venue=venue,
+        track=track,
+        stratum="neg_na",
+        pdf_path=f"calibration/negative_strata/raw_pdfs/{venue}/NA_{idx:02d}.pdf",
+        sha256=NEG_NA_WITHHELD,
+        pages=pages,
+        source_type=NEG_NA_SOURCE_TYPE,
+        doi_or_identifier=NEG_NA_WITHHELD,
+        note=NEG_NA_NOTE,
+    )
 
 
 def _validate_downloaded_pdf(
@@ -437,7 +482,7 @@ def fetch_naturalistic_negative_na(
     *,
     contact: str = "qmar@example.com",
 ) -> list[AnchorManifestEntry]:
-    """Fetch `N-A` naturalistic stalled preprints (>= 3 yrs unaccepted) or retracted articles."""
+    """Fetch unpublished manuscripts for the `N-A` stratum, without recording who wrote them."""
     spec = VENUE_CORPUS_SPECS[venue]
     track = str(spec["track"])
     out_dir = root / "calibration" / "negative_strata" / "raw_pdfs" / venue
@@ -450,19 +495,20 @@ def fetch_naturalistic_negative_na(
         if pages_opt is not None:
             idx = len(entries) + 1
             entries.append(
-                AnchorManifestEntry(
-                    anchor_id=f"{venue}_NA_{idx:02d}",
-                    venue=venue,
-                    track=track,
-                    stratum="neg_na",
-                    pdf_path=existing_p.relative_to(root).as_posix(),
+                neg_na_entry(
+                    root,
+                    venue,
+                    track,
+                    idx,
                     sha256=hashlib.sha256(raw_b).hexdigest(),
                     pages=pages_opt,
-                    source_type="stalled_unaccepted_preprint",
-                    doi_or_identifier=_ascii_clean(existing_p.stem),
-                    note="Cached stalled unaccepted preprint (>= 3 yrs with no journal DOI)",
+                    identifier=existing_p.stem,
                 )
             )
+            # Older caches carry the identifier in the file name; the manifest does not.
+            neutral = out_dir / f"NA_{idx:02d}.pdf"
+            if existing_p != neutral and not neutral.exists():
+                existing_p.rename(neutral)
     if len(entries) >= count:
         return entries
 
@@ -498,26 +544,22 @@ def fetch_naturalistic_negative_na(
                     continue
                 idx = len(entries) + 1
                 oid = str(w.get("id") or "").rsplit("/", 1)[-1] or f"preprint_{idx}"
-                dest = out_dir / f"NA_{idx:02d}_{oid}.pdf"
-                dest.write_bytes(pdf_bytes)
+                (out_dir / f"NA_{idx:02d}.pdf").write_bytes(pdf_bytes)
                 entries.append(
-                    AnchorManifestEntry(
-                        anchor_id=f"{venue}_NA_{idx:02d}",
-                        venue=venue,
-                        track=track,
-                        stratum="neg_na",
-                        pdf_path=dest.relative_to(root).as_posix(),
+                    neg_na_entry(
+                        root,
+                        venue,
+                        track,
+                        idx,
                         sha256=hashlib.sha256(pdf_bytes).hexdigest(),
                         pages=pages_opt,
-                        source_type="openalex_stalled_preprint_no_journal_doi",
-                        doi_or_identifier=_ascii_clean(oid),
-                        note="Stalled 2019-2022 preprint with zero peer-reviewed journal publication",
+                        identifier=f"openalex:{oid}",
                     )
                 )
     except Exception:  # noqa: BLE001
         pass
 
-    # Fallback to arXiv 2019-2021 preprints with zero journal_ref and zero journal DOI (>= 4 yrs stalled)
+    # Fallback to arXiv 2019-2021 preprints with no journal_ref and no journal DOI
     if len(entries) < count:
         try:
             import arxiv
@@ -542,21 +584,16 @@ def fetch_naturalistic_negative_na(
                 if pages_opt is None or pdf_bytes is None:
                     continue
                 idx = len(entries) + 1
-                safe_aid = re.sub(r"[^A-Za-z0-9._\-]", "_", aid_short)
-                dest = out_dir / f"NA_{idx:02d}_arxiv_{safe_aid}.pdf"
-                dest.write_bytes(pdf_bytes)
+                (out_dir / f"NA_{idx:02d}.pdf").write_bytes(pdf_bytes)
                 entries.append(
-                    AnchorManifestEntry(
-                        anchor_id=f"{venue}_NA_{idx:02d}",
-                        venue=venue,
-                        track=track,
-                        stratum="neg_na",
-                        pdf_path=dest.relative_to(root).as_posix(),
+                    neg_na_entry(
+                        root,
+                        venue,
+                        track,
+                        idx,
                         sha256=hashlib.sha256(pdf_bytes).hexdigest(),
                         pages=pages_opt,
-                        source_type="arxiv_stalled_preprint_no_journal_ref",
-                        doi_or_identifier=_ascii_clean(aid_short),
-                        note="Stalled 2019-2021 arXiv preprint (>= 4 yrs with no journal_ref or DOI)",
+                        identifier=f"arxiv:{aid_short}",
                     )
                 )
         except Exception:  # noqa: BLE001

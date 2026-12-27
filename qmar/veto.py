@@ -187,7 +187,8 @@ def evaluate_editorial_veto(
     accept_minor = verdict_counts["ACCEPT"] + verdict_counts["MINOR_REVISION"]
     acc_frac = accept_minor / k
 
-    if draws and acc_frac + 1e-6 < min_accept_or_minor_fraction:
+    # The tolerance lets 2 of 3 (0.66667) meet a threshold written as 0.6667 in the config.
+    if draws and acc_frac + 1e-3 < min_accept_or_minor_fraction:
         veto_reasons.append(
             f"Editorial supermajority veto: only {accept_minor}/{k} ({acc_frac:.0%}) referees "
             f"recommended ACCEPT or MINOR_REVISION (required >= {min_accept_or_minor_fraction:.0%}; "
@@ -197,8 +198,11 @@ def evaluate_editorial_veto(
     consensus_defects: list[dict[str, Any]] = []
     for bkt, occurrences in sorted(fatal_buckets.items()):
         # Consensus FATAL defect if >=2 independent referees flag it, OR >=1 referee flags it
-        # and deterministic forensics also emitted a warning/fail.
-        if len(occurrences) >= 2 or (len(occurrences) == 1 and forensics.status != "CLEAN"):
+        # and deterministic forensics also emitted a warning/fail. `INCOMPLETE` is neither: a check
+        # that could not run is no evidence against the manuscript.
+        if len(occurrences) >= 2 or (
+            len(occurrences) == 1 and forensics.status in {"MAJOR_WARNING", "HARD_FAIL"}
+        ):
             consensus_defects.append(
                 {
                     "bucket": bkt,

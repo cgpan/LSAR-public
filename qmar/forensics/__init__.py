@@ -19,6 +19,9 @@ from qmar.forensics.replication_replay import audit_replication_package
 from qmar.forensics.stat_consistency import audit_statistical_consistency
 from qmar.models import ForensicFinding, ForensicReport
 
+#: Below this many extracted words a PDF is treated as unreadable (e.g. a scan without text).
+MIN_READABLE_PDF_WORDS: int = 300
+
 
 def run_forensic_pregate(
     pdf_or_md_path: str | Path,
@@ -46,6 +49,18 @@ def run_forensic_pregate(
             resolved_rep = cand_rep
 
     all_findings: list[ForensicFinding] = []
+    if src_path.suffix.lower() == ".pdf" and blinded.word_count < MIN_READABLE_PDF_WORDS:
+        all_findings.append(
+            ForensicFinding(
+                code="MANUSCRIPT_TEXT_NOT_READ",
+                module="defingerprinter",
+                severity="NOT_CHECKED",
+                message=(
+                    f"Only {blinded.word_count} words could be read from this PDF (scanned pages or "
+                    "missing text layer?), so the checks below had almost nothing to work on."
+                ),
+            )
+        )
     leaks = verify_blinding_clean(blinded.blinded_markdown)
     if leaks:
         all_findings.append(
@@ -100,17 +115,28 @@ def run_forensic_pregate(
     dim_caps: dict[str, float] = {}
     hard_fails: list[str] = []
     has_major = False
+    has_unchecked = False
     for f in all_findings:
         if f.severity == "HARD_FAIL":
             if f.code not in hard_fails:
                 hard_fails.append(f.code)
         elif f.severity == "MAJOR_WARNING":
             has_major = True
+        elif f.severity == "NOT_CHECKED":
+            has_unchecked = True
         if f.capped_dimension and f.dimension_cap is not None:
             cur = dim_caps.get(f.capped_dimension, 10.0)
             dim_caps[f.capped_dimension] = min(cur, float(f.dimension_cap))
 
-    status = "HARD_FAIL" if hard_fails else ("MAJOR_WARNING" if has_major else "CLEAN")
+    # `CLEAN` means "checked, nothing found". A check that could not run must never count as a pass.
+    if hard_fails:
+        status = "HARD_FAIL"
+    elif has_major:
+        status = "MAJOR_WARNING"
+    elif has_unchecked:
+        status = "INCOMPLETE"
+    else:
+        status = "CLEAN"
     report = ForensicReport(
         status=status,  # type: ignore[arg-type]
         findings=all_findings,
