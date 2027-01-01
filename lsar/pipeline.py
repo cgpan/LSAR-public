@@ -23,6 +23,7 @@ from lsar.utils.file_io import (
     load_config,
     read_json,
     read_markdown,
+    write_json,
 )
 from lsar.utils.llm_client import (
     CALIBRATION_PINNED_MODEL,
@@ -213,6 +214,11 @@ class LSARPipeline:
 
         Returns:
             Tuple of (report_markdown, report_json).
+
+        Raises:
+            ScoringFailedError: Stage 5 gave no complete set of scores.
+                There is no report; scoring_failed.json in the output
+                directory says why.
         """
         paper_id = generate_paper_id(pdf_path)
         if output_dir is None:
@@ -517,10 +523,10 @@ class LSARPipeline:
             logger.info("Stage 5: Loading cached outputs")
             return ReviewScores.from_dict(read_json(scores_path))
 
-        try:
-            from lsar.stage5_scoring import run_stage5
+        from lsar.stage5_scoring import ScoringFailedError, run_stage5
 
-            return run_stage5(
+        try:
+            scores = run_stage5(
                 markdown_text,
                 metadata,
                 venue,
@@ -530,15 +536,45 @@ class LSARPipeline:
                 self._stage_client("scoring"),
             )
         except Exception as e:
-            logger.error("Stage 5 failed: %s. Using default scores.", e)
-            from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
+            # This used to put a 5 on every dimension and carry on, also when
+            # the J1 guard had refused to score half a review.
+            logger.error("Stage 5 failed: %s. This review has no score.", e)
+            self._record_scoring_failure(output_dir, e)
+            raise ScoringFailedError(
+                f"No score for this review: {e}. Its text is in {output_dir / 'review.md'}. "
+                f"To repeat only the scoring, run scripts/run_review.py with --output-dir {output_dir}"
+            ) from e
 
-            scorer = DimensionalScorer(self._stage_client("scoring"), self.config)
-            default_dims = scorer._default_scores()
-            from lsar.stage5_scoring.score_calibrator import ScoreCalibrator
+        # A marker left by an earlier, failed run of this directory is out of date.
+        (output_dir / "scoring_failed.json").unlink(missing_ok=True)
+        return scores
 
-            calibrator = ScoreCalibrator(self.config)
-            return calibrator.calibrate(default_dims, venue.venue)
+    @staticmethod
+    def _record_scoring_failure(output_dir: Path, exc: Exception) -> None:
+        """Write scoring_failed.json where scores.json would have been.
+
+        Scores and reports from an earlier run of the same directory belong to
+        an older review. They are renamed, because a reader or a later cached
+        run would take them for the result of this one.
+        """
+        from datetime import datetime, timezone
+
+        try:
+            reports = [f"LSAR_Review_Report.{kind}" for kind in ("json", "md", "pdf")]
+            for name in ("scores.json", *reports):
+                if (output_dir / name).exists():
+                    (output_dir / name).replace(output_dir / f"older_{name}")
+            write_json(
+                output_dir / "scoring_failed.json",
+                {
+                    "failed": True,
+                    "reason": str(exc) or type(exc).__name__,
+                    "error_type": type(exc).__name__,
+                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                },
+            )
+        except OSError as write_error:  # the error raised next matters more
+            logger.warning("Could not record the scoring failure: %s", write_error)
 
     def _run_stage6(
         self,
@@ -570,5 +606,11 @@ def main() -> None:
         if idx + 1 < len(sys.argv):
             venue = sys.argv[idx + 1]
 
+    from lsar.stage5_scoring import ScoringFailedError
+
     pipeline = LSARPipeline()
-    pipeline.run(pdf_path, venue=venue)
+    try:
+        pipeline.run(pdf_path, venue=venue)
+    except ScoringFailedError as e:
+        print(f"lsar: {e}", file=sys.stderr)
+        sys.exit(1)

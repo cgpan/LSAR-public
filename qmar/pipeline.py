@@ -11,6 +11,7 @@ Executes:
 from __future__ import annotations
 
 import json
+import math
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,9 +50,65 @@ from qmar.veto import (
     reconcile_verdict_with_prose,
 )
 
+#: What a finished review writes into its folder for its readers.
+_RESULT_FILES = (
+    "QMAR_Gate_Report.json",
+    "QMAR_Gate_Report.md",
+    "LSAR_Review_Report.json",
+    "LSAR_Review_Report.md",
+    "scores.json",
+)
+
+
+class IncompleteRefereeAnswerError(RuntimeError):
+    """A referee twice left out something the gates need, so the review has no result."""
+
 
 def _utc_now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _usable_score(entry: Any) -> float | None:
+    """The 1-10 score in one `dimensions` entry, or None if it holds no usable number."""
+    value = entry.get("score") if isinstance(entry, dict) else entry
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return max(1.0, min(10.0, number)) if math.isfinite(number) else None
+
+
+def _texts(value: Any) -> list[str]:
+    """The non-empty entries of a list of texts."""
+    entries = [value] if isinstance(value, str) else value
+    return [str(x).strip() for x in entries if str(x).strip()] if isinstance(entries, list) else []
+
+
+def _has_usable_defects(raw: dict[str, Any]) -> bool:
+    """Whether the blocking defects are there as a list, empty or with a description for each."""
+    defects = raw.get("blocking_defects")
+    return isinstance(defects, list) and all(
+        isinstance(d, dict) and str(d.get("description") or "").strip() for d in defects
+    )
+
+
+def _dimension_scores(raw: dict[str, Any], dimension_ids: list[str]) -> dict[str, float]:
+    """The scores in a referee's answer. A dimension without a usable score is left out."""
+    entries = raw.get("dimensions")
+    entries = entries if isinstance(entries, dict) else {}
+    found = {d: _usable_score(entries.get(d)) for d in dimension_ids}
+    return {d: round(score, 2) for d, score in found.items() if score is not None}
+
+
+def _missing_from_answer(raw: dict[str, Any], dimension_ids: list[str]) -> list[str]:
+    """What the gates need from a referee and this answer does not have."""
+    missing = [k for k in ("categorical_verdict", "summary") if not str(raw.get(k) or "").strip()]
+    missing += [k for k in ("strengths", "weaknesses") if not _texts(raw.get(k))]
+    missing += [] if _has_usable_defects(raw) else ["blocking_defects"]
+    scored = _dimension_scores(raw, dimension_ids)
+    return missing + [f"{d} score" for d in dimension_ids if d not in scored]
 
 
 def infer_track_heuristic(
@@ -214,6 +271,11 @@ class QMARPipeline:
         else:
             out_dir = Path(output_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
+        # This review can end without a result. An earlier one in the same folder must then not be
+        # taken for it, so it gets another name.
+        for name in _RESULT_FILES:
+            if (out_dir / name).exists():
+                (out_dir / name).replace(out_dir / f"older_{name}")
 
         # Gate 1 & Gate 2: Deterministic $0.00 Forensics + Blind De-Fingerprinter
         forensics, blinded = run_forensic_pregate(
@@ -341,6 +403,8 @@ class QMARPipeline:
                 calibration=calibration,
             )
 
+        # Without referees there is no score. Readers of the JSON report expect a number, so it gets
+        # this placeholder and `scored_by_referees: false`; the Markdown report says "none".
         overall_weighted = (
             compute_weighted_overall_score(resolved_track, dim_medians)
             if draws
@@ -528,22 +592,35 @@ class QMARPipeline:
             "}"
         )
 
-        raw = panel.generate_json(
-            prompt,
-            system_prompt=system_prompt,
-            spec=spec,
-            stage=f"draw_{draw_index}_{persona.persona_id}",
-        )
+        # Nothing a referee left out is filled in. Before v2.1.1 a missing score became 5.0, missing
+        # strengths or weaknesses became stock sentences, and missing defects counted as none.
+        dim_ids = [d.id for d in dims]
+        ask = prompt
+        for _ in range(2):
+            raw = panel.generate_json(
+                ask,
+                system_prompt=system_prompt,
+                spec=spec,
+                stage=f"draw_{draw_index}_{persona.persona_id}",
+            )
+            missing = _missing_from_answer(raw, dim_ids)
+            if not missing:
+                break
+            ask = (
+                f"{prompt}\n\nCRITICAL: Your previous answer had no usable {', '.join(missing)}. "
+                "Return the complete JSON object again with every requested key. "
+                "If there are no blocking defects, give an empty list for them."
+            )
+        else:
+            raise IncompleteRefereeAnswerError(
+                f"Referee {draw_index} ({persona.label}) twice gave no usable "
+                f"{', '.join(missing)}. This review has no result. Run it again."
+            )
 
-        summary = str(raw.get("summary") or "").strip()
-        strengths = [str(x).strip() for x in (raw.get("strengths") or []) if str(x).strip()]
-        weaknesses = [str(x).strip() for x in (raw.get("weaknesses") or []) if str(x).strip()]
-        if not strengths:
-            strengths = ["Manuscript provides structured quantitative reporting."]
-        if not weaknesses:
-            weaknesses = ["Minor exposition details warrant verification."]
-
-        raw_verdict = str(raw.get("categorical_verdict") or "MAJOR_REVISION").strip()
+        summary = str(raw["summary"]).strip()
+        strengths = _texts(raw["strengths"])
+        weaknesses = _texts(raw["weaknesses"])
+        raw_verdict = str(raw["categorical_verdict"]).strip()
         enforce_prose = bool(
             (self.config.get("veto") or {}).get("enforce_prose_verdict_consistency", True)
         )
@@ -552,45 +629,27 @@ class QMARPipeline:
         )
 
         defects: list[BlockingDefect] = []
-        for item in raw.get("blocking_defects") or []:
-            if not isinstance(item, dict):
-                continue
+        for item in raw["blocking_defects"]:
             sev = str(item.get("severity") or "MAJOR").strip().upper()
             if sev not in {"FATAL", "MAJOR"}:
                 sev = "MAJOR"
-            desc = str(item.get("description") or "").strip()
-            if not desc:
-                continue
             defects.append(
                 BlockingDefect(
                     code=str(item.get("code") or "BLOCKING_DEFECT").strip().upper()[:48],
                     severity=sev,  # type: ignore[arg-type]
                     location=str(item.get("location") or "Manuscript").strip()[:80],
-                    description=desc,
+                    description=str(item["description"]).strip(),
                     actionable_fix=str(item.get("actionable_fix") or "").strip(),
                 )
             )
 
-        raw_dims = raw.get("dimensions") or {}
-        dim_scores: dict[str, float] = {}
+        dim_scores = _dimension_scores(raw, dim_ids)
         dim_justs: dict[str, str] = {}
-        for d in dims:
-            entry = raw_dims.get(d.id)
-            if isinstance(entry, dict):
-                sc_raw = entry.get("score", 5.0)
-                just = str(entry.get("justification") or "").strip()
-            elif isinstance(entry, (int, float)):
-                sc_raw = entry
-                just = ""
-            else:
-                sc_raw = 5.0
-                just = "Dimension omitted by referee; conservative neutral fallback."
-            try:
-                sc_f = max(1.0, min(10.0, float(sc_raw)))
-            except (TypeError, ValueError):
-                sc_f = 5.0
-            dim_scores[d.id] = round(sc_f, 2)
-            dim_justs[d.id] = just
+        for dim_id in dim_ids:
+            entry = raw["dimensions"][dim_id]
+            dim_justs[dim_id] = (
+                str(entry.get("justification") or "").strip() if isinstance(entry, dict) else ""
+            )
 
         raw_mean = sum(dim_scores.values()) / max(1, len(dim_scores))
         return RefereeDraw(
@@ -623,18 +682,28 @@ class QMARPipeline:
             badge = f"PASS, BUT NOT EVERYTHING WAS CHECKED ({', '.join(unchecked)})"
         else:
             badge = "PASS (ALL FIVE GATES CLEARED)"
+        if rep.draws:
+            verdict_source = "Consensus Editorial Recommendation"
+            score_lines = [
+                f"- **Weighted Overall Score**: `{rep.overall_weighted_score:.2f} / 10.0`",
+                (
+                    f"- **MFRM Latent Quality Posterior**: `theta = {rep.mfrm.theta_mean:.3f}` "
+                    f"(SD `{rep.mfrm.theta_sd:.3f}`, 90% Lower Bound `{rep.mfrm.theta_lower90:.3f}` vs. "
+                    f"Venue Cutoff `tau_v = {rep.mfrm.venue_cutoff_tau if rep.mfrm.venue_cutoff_tau is not None else 'UNCALIBRATED'}`)"
+                ),
+            ]
+        else:
+            verdict_source = "Editorial Recommendation (by rule, without referees)"
+            score_lines = [
+                "- **Weighted Overall Score**: none, because no referee read the manuscript"
+            ]
         lines = [
             f"# {SYSTEM_NAME} v{rep.qmar_version} ({SYSTEM_FULL_NAME}) — Five-Gate Assessment Report",
             "",
             f"- **Gate Verdict**: **{badge}**",
-            f"- **Consensus Editorial Recommendation**: `{rep.editorial_recommendation}`",
+            f"- **{verdict_source}**: `{rep.editorial_recommendation}`",
             f"- **Target Venue & Track**: `{rep.venue}` (`{rep.track}`)",
-            f"- **Weighted Overall Score**: `{rep.overall_weighted_score:.2f} / 10.0`",
-            (
-                f"- **MFRM Latent Quality Posterior**: `theta = {rep.mfrm.theta_mean:.3f}` "
-                f"(SD `{rep.mfrm.theta_sd:.3f}`, 90% Lower Bound `{rep.mfrm.theta_lower90:.3f}` vs. "
-                f"Venue Cutoff `tau_v = {rep.mfrm.venue_cutoff_tau if rep.mfrm.venue_cutoff_tau is not None else 'UNCALIBRATED'}`)"
-            ),
+            *score_lines,
             (
                 f"- **Billing Ledger**: `{rep.billing_summary.get('n_calls', 0)}` LLM call(s), "
                 f"Billed USD = `${rep.billing_summary.get('billed_cost_usd', 0.0):.4f}` "
@@ -666,19 +735,22 @@ class QMARPipeline:
             for vr in rep.veto.veto_reasons:
                 lines.append(f"  - **VETO**: {vr}")
 
-        lines.extend(
-            [
-                "",
-                "## Tri-Track Capped Dimension Medians",
-                "",
-                "| Dimension | Median |",
-                "| :--- | :---: |",
-            ]
-        )
-        for d_id, val in rep.dimension_medians.items():
-            lines.append(f"| `{d_id}` | `{val:.2f}` |")
+        if rep.draws:
+            lines.extend(
+                [
+                    "",
+                    "## Tri-Track Capped Dimension Medians",
+                    "",
+                    "| Dimension | Median |",
+                    "| :--- | :---: |",
+                ]
+            )
+            for d_id, val in rep.dimension_medians.items():
+                lines.append(f"| `{d_id}` | `{val:.2f}` |")
 
         lines.extend(["", "## Gate 3: Individual Adversarial Referee Draws"])
+        if not rep.draws:
+            lines.append("- None. No referee read the manuscript.")
         for dr in rep.draws:
             override_tag = (
                 " *(prose-consistency override applied)*" if dr.prose_verdict_override else ""

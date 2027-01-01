@@ -3,7 +3,7 @@
 from unittest.mock import MagicMock
 
 from lsar.models import DimensionalScore, ReviewOutput
-from lsar.stage5_scoring.dimensional_scorer import DimensionalScorer
+from lsar.stage5_scoring.dimensional_scorer import DIMENSIONS, DimensionalScorer
 from lsar.stage5_scoring.score_calibrator import ScoreCalibrator
 
 
@@ -41,10 +41,11 @@ class TestDimensionalScorer:
 
     def test_score_clamps_values(self):
         mock_llm = MagicMock()
+        names = [name for name, _ in DIMENSIONS]
         mock_llm.generate_json.return_value = {
             "dimensions": [
-                {"name": "Relevance", "score": 15, "justification": "Too high"},
-                {"name": "Novelty", "score": -1, "justification": "Too low"},
+                {"name": name, "score": score, "justification": "Out of range"}
+                for name, score in zip(names, (15, -1, 5, 5, 5, 5, 5, 5), strict=True)
             ]
         }
 
@@ -61,8 +62,7 @@ class TestDimensionalScorer:
         review = ReviewOutput(strengths=["Good"], weaknesses=["Bad"])
 
         scores = scorer.score("text", metadata, venue, review)
-        for s in scores:
-            assert 1 <= s.score <= 10
+        assert [s.score for s in scores] == [10, 1, 5, 5, 5, 5, 5, 5]
 
     def test_refuses_to_score_a_review_missing_weaknesses(self):
         """J1: a truncated review keeps the praise and loses the
@@ -89,14 +89,22 @@ class TestDimensionalScorer:
         with pytest.raises(ValueError):
             scorer.score("text", metadata, venue, ReviewOutput())
 
-    def test_default_scores_on_failure(self):
+    def test_a_failed_call_gives_no_scores(self):
+        """This test used to expect a 5 on every dimension."""
+        import pytest
+
+        from lsar.models import PaperMetadata, VenueClassification
+        from lsar.stage5_scoring import ScoringFailedError
+
         mock_llm = MagicMock()
         mock_llm.generate_json.side_effect = Exception("API error")
-
-        scorer = DimensionalScorer(mock_llm, {})
-        defaults = scorer._default_scores()
-        assert len(defaults) == 8
-        assert all(s.score == 5 for s in defaults)
+        with pytest.raises(ScoringFailedError, match="API error"):
+            DimensionalScorer(mock_llm, {}).score(
+                "text",
+                PaperMetadata(title="Test", abstract="Test"),
+                VenueClassification(venue="EDM", confidence=0.85, reasoning="test"),
+                ReviewOutput(strengths=["Good"], weaknesses=["Bad"]),
+            )
 
 
 class TestScoreCalibrator:

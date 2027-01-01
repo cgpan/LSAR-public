@@ -26,7 +26,13 @@ from qmar.calibration.mfrm import fit_mfrm_from_records, load_mfrm_calibration
 from qmar.claude_cli_backend import ClaudeWorkflowCheckpoint
 from qmar.env import get_qmar_root, load_qmar_config, sync_qmar_legacy_env
 from qmar.forensics import run_forensic_pregate
-from qmar.pipeline import QMARPipeline
+from qmar.models import QMARGateReport
+from qmar.pipeline import IncompleteRefereeAnswerError, QMARPipeline
+
+
+def _score_text(rep: QMARGateReport) -> str:
+    """The overall score for a status line; `none` if no referee read the manuscript."""
+    return f"{rep.overall_weighted_score:.2f}" if rep.draws else "none"
 
 
 def _cmd_review(args: argparse.Namespace) -> int:
@@ -35,17 +41,21 @@ def _cmd_review(args: argparse.Namespace) -> int:
         print(f"Error: PDF not found: {pdf_path}", file=sys.stderr)
         return 1
     pipeline = QMARPipeline(config_path=args.config)
-    _, gate_rep = pipeline.run(
-        pdf_path,
-        venue=args.venue,
-        track=args.track if args.track != "auto" else None,
-        output_dir=args.output_dir,
-        n_samples=args.samples,
-        adaptive_max_samples=args.adaptive_max_samples,
-        panel_mode=args.panel,
-        bundle_dir=args.bundle_dir,
-        replication_dir=args.replication_dir,
-    )
+    try:
+        _, gate_rep = pipeline.run(
+            pdf_path,
+            venue=args.venue,
+            track=args.track if args.track != "auto" else None,
+            output_dir=args.output_dir,
+            n_samples=args.samples,
+            adaptive_max_samples=args.adaptive_max_samples,
+            panel_mode=args.panel,
+            bundle_dir=args.bundle_dir,
+            replication_dir=args.replication_dir,
+        )
+    except IncompleteRefereeAnswerError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     payload = gate_rep.to_dict()
     if args.json:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
@@ -53,7 +63,7 @@ def _cmd_review(args: argparse.Namespace) -> int:
         print(
             f"[{SYSTEM_NAME} v{__version__}] {pdf_path.name} -> venue={gate_rep.venue} "
             f"track={gate_rep.track} passed={gate_rep.passed} status={gate_rep.gate_status} "
-            f"verdict={gate_rep.editorial_recommendation} score={gate_rep.overall_weighted_score:.2f} "
+            f"verdict={gate_rep.editorial_recommendation} score={_score_text(gate_rep)} "
             f"theta_lower90={gate_rep.mfrm.theta_lower90:.3f} (tau={gate_rep.mfrm.venue_cutoff_tau}) "
             f"billed=${gate_rep.billing_summary.get('billed_cost_usd', 0.0):.4f}"
         )
@@ -149,14 +159,19 @@ def _cmd_batch_review(args: argparse.Namespace) -> int:
             print(f"[{idx}/{len(items)}] MISSING: {p_path}", file=sys.stderr, flush=True)
             continue
         item_out = base_out / aid
-        _, rep = pipeline.run(
-            p_path,
-            venue=row.get("venue") or args.venue,
-            track=row.get("track") if row.get("track") not in {None, "", "auto"} else None,
-            output_dir=item_out,
-            n_samples=args.samples,
-            adaptive_max_samples=args.samples,  # fixed k for anchor calibration uniformity
-        )
+        try:
+            _, rep = pipeline.run(
+                p_path,
+                venue=row.get("venue") or args.venue,
+                track=row.get("track") if row.get("track") not in {None, "", "auto"} else None,
+                output_dir=item_out,
+                n_samples=args.samples,
+                adaptive_max_samples=args.samples,  # fixed k for anchor calibration uniformity
+            )
+        except IncompleteRefereeAnswerError as exc:
+            # Not checkpointed, so `--resume` reviews this paper again.
+            print(f"[{idx}/{len(items)}] NO RESULT: {aid}: {exc}", file=sys.stderr, flush=True)
+            continue
         rec = rep.to_dict()
         rec["anchor_id"] = aid
         rec["stratum"] = row.get("stratum", "positive")
@@ -177,7 +192,7 @@ def _cmd_batch_review(args: argparse.Namespace) -> int:
         print(
             f"[{idx}/{len(items)}] {aid} ({rep.venue}, {row.get('stratum')}): "
             f"status={rep.gate_status} verdict={rep.editorial_recommendation} "
-            f"score={rep.overall_weighted_score:.2f} calls={rep.billing_summary.get('n_calls', 0)}",
+            f"score={_score_text(rep)} calls={rep.billing_summary.get('n_calls', 0)}",
             flush=True,
         )
 

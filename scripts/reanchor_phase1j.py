@@ -26,8 +26,8 @@ A review counts only if all of these hold, checked from its own files:
   by anthropic/claude-sonnet-5-5 -- one call off the pin and the review is
   refused, never averaged in;
 * the ledger has review and scoring calls;
-* scores.json has an overall score and no default or missing dimension (the
-  scorer falls back to 5s when its call fails);
+* scores.json has an overall score and no default or missing dimension (until
+  v2.1.1 the scorer filled in 5s when its call failed);
 * review.json has at least one strength and one weakness (J1);
 * the report's reviewer record says the configuration was on the pin.
 

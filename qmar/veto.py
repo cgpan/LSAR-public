@@ -218,8 +218,11 @@ def evaluate_editorial_veto(
             + ")."
         )
 
+    if not draws:
+        veto_reasons.append("No referee read the manuscript, so it has no scores and cannot pass.")
+
     failed_floors: list[dict[str, Any]] = []
-    if enforce_floors:
+    if enforce_floors and draws:
         for dim in get_track_dimensions(track):
             if not dim.non_compensatory:
                 continue

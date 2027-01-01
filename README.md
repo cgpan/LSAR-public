@@ -1,14 +1,14 @@
-# QMAR — Quantitative Methods Auto-Reviewer (`v2.1.0`)
+# QMAR — Quantitative Methods Auto-Reviewer (`v2.1.1`)
 
-**QMAR (`v2.1.0`)** — upgraded and rebranded from **LSAR (`v0.4`, Learning Science Auto-Reviewer)** — is a strict, non-Goodhartable, specificity-calibrated external gatekeeper for **both human-authored and AI-generated quantitative research papers** across **3 tracks** (`empirical`, `methodology`, `meta_analysis`) and **20 target journals** (+ 3 legacy conferences = **23 venues total**).
+**QMAR (`v2.1.1`)** — upgraded and rebranded from **LSAR (`v0.4`, Learning Science Auto-Reviewer)** — is a strict, non-Goodhartable, specificity-calibrated external gatekeeper for **both human-authored and AI-generated quantitative research papers** across **3 tracks** (`empirical`, `methodology`, `meta_analysis`) and **20 target journals** (+ 3 legacy conferences = **23 venues total**).
 
-> **Backwards compatibility preserved:** All legacy `lsar` Python imports (`from lsar.pipeline import LSARPipeline`), `lsar` CLI scripts, `config.yaml`, `calibration/anchors_edm.yaml`, and `QMAR_HOME -> QMARS_LSAR_HOME -> LSAR_HOME` environment variables continue working without modification.
+> **Backwards compatibility preserved:** All legacy `lsar` Python imports (`from lsar.pipeline import LSARPipeline`), `lsar` CLI scripts, `config.yaml`, `calibration/anchors_edm.yaml`, and `QMAR_HOME -> QMARS_LSAR_HOME -> LSAR_HOME` environment variables continue working without modification. One thing changed in `v2.1.1`: if scoring fails, the `lsar` pipeline raises `ScoringFailedError` and writes `scoring_failed.json`. Before, it reported 5 out of 10 on every dimension.
 
 ---
 
 ## Five-Gate Non-Compensatory Architecture
 
-Raw numeric LLM review averages are vulnerable to compensatory averaging (where fluent prose masks fatal methodological flaws, unverified displayed numbers, or citation stuffing). QMAR `v2.1.0` replaces one-sided numeric averaging with a **fail-closed Five-Gate pipeline**:
+Raw numeric LLM review averages are vulnerable to compensatory averaging (where fluent prose masks fatal methodological flaws, unverified displayed numbers, or citation stuffing). QMAR `v2.1.1` replaces one-sided numeric averaging with a **fail-closed Five-Gate pipeline**:
 
 ```
 PDF ─► [Gate 1] $0.00 Forensic Pre-Gate ─► [Gate 2] Blind De-Fingerprinter ─► [Gate 3] Sequential Multi-Persona Panel ─► [Gate 4] Non-Compensatory Editorial Veto ─► [Gate 5] Two-Sided MFRM Credible Lower Bound ─► QMAR_Gate_Report.{json,md}
@@ -25,6 +25,8 @@ PDF ─► [Gate 1] $0.00 Forensic Pre-Gate ─► [Gate 2] Blind De-Fingerprint
    - Blinding is best effort. Author names, the paper's own DOI, and journal names can remain in the text, and a referee model may recognise a published paper.
 3. **Gate 3 — Sequential Multi-Persona Adversarial Referee Panel (`qmar/panel.py`, `qmar/rubrics.py`):**
    - Defaults to `$0.00` subscription-authenticated **Claude Code CLI** (`CLAUDE_BACKEND=cli`, exact `claude-sonnet-5-6` primary judge and `claude-haiku-5-5` auxiliary classifier, `CLAUDE_CLI_MAX_CONCURRENCY=1`, `CLAUDE_ALLOW_PAID_FALLBACK=false`) with `k=3` orthogonal referee personas (adaptive escalation to `k=5` in borderline intervals). Opt-in `--panel cross-family` gives the third referee to a second provider (DeepSeek by default); it needs that provider's API key, is billed, and was not part of the calibration.
+   - If a referee's answer lacks the verdict, the summary, the strengths, the weaknesses, the list of blocking defects, or any of the eight scores, QMAR asks once more. If the second answer is incomplete too, the review ends without a report. Nothing is filled in. An earlier report in the same folder is renamed to `older_…`.
+   - A paper stopped at Gate 1 gets no score, because no referee reads it. The JSON report then says `"scored_by_referees": false`, and its `overall_score` is only a placeholder.
 4. **Gate 4 — Fail-Closed Non-Compensatory Editorial Veto (`qmar/veto.py`):**
    - Requires `forensics.status != "HARD_FAIL"`, prose-reconciled categorical verdicts with `>= 2/3` `ACCEPT` or `MINOR_REVISION`, **zero** consensus `FATAL` blocking defects, and every non-compensatory core dimension median clearing the venue floor (`6.5` on flagship journals, `6.0` on specialty journals, `5.5` on conferences).
 5. **Gate 5 — Two-Sided Contrastive Many-Facet Rasch (`MFRM`) Calibration (`qmar/calibration/mfrm.py`):**
@@ -112,7 +114,7 @@ python -m qmar verify-gate --report outputs/run_01/QMAR_Gate_Report.json
 ## Development & Public-Repo Hygiene
 
 ```bash
-pytest tests/ -q                        # 511 unit tests (444 legacy LSAR + 67 QMAR v2)
+pytest tests/ -q                        # 549 unit tests (459 legacy LSAR + 90 QMAR v2)
 ruff check qmar/ tests/
 python scripts/audit_public_paths.py    # pre-publication hygiene gate (0 findings required)
 ```

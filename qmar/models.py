@@ -288,6 +288,8 @@ class QMARGateReport:
                 "editorial_verdict": self.editorial_recommendation,
                 "passed": self.passed,
                 "gate_status": self.gate_status,
+                # False when QMAR stopped before gate 3: the numbers here are then placeholders.
+                "scored_by_referees": bool(self.draws),
                 "dimensions": list(self.legacy_8d_scores),
             },
             "review": self._synthesized_review_block(),

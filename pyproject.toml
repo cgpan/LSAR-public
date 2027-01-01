@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qmar"
-version = "2.1.0"
+version = "2.1.1"
 description = "Quantitative Methods Auto-Reviewer (QMAR) - strict, specificity-calibrated gatekeeper for empirical, methodological, and meta-analytic research"
 readme = "README.md"
 requires-python = ">=3.11"

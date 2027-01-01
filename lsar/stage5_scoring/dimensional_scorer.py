@@ -17,6 +17,16 @@ from lsar.utils.logger import get_logger
 
 logger = get_logger("lsar.stage5.dimensional_scorer")
 
+
+class ScoringFailedError(RuntimeError):
+    """The scoring model gave no complete set of scores, so this review has none.
+
+    Until v2.1.1 a failed call was answered with a 5 on every dimension. The
+    report then showed an overall 5.0 that no model had given, and nothing
+    told it apart from a real review.
+    """
+
+
 DIMENSIONS = [
     (
         "Relevance",
@@ -84,6 +94,10 @@ class DimensionalScorer:
 
         Returns:
             List of 8 DimensionalScore objects.
+
+        Raises:
+            ScoringFailedError: The call failed, or the answer has no score
+                for one or more of the 8 dimensions.
         """
         logger.info("Generating dimensional scores for venue %s", venue.venue)
 
@@ -153,7 +167,9 @@ Return a JSON object:
 
             scores = []
             for entry in result.get("dimensions", []):
-                score_val = int(entry.get("score", 5))
+                if "score" not in entry:
+                    continue  # reported as missing below
+                score_val = int(entry["score"])
                 score_val = max(1, min(10, score_val))  # Clamp to 1-10
                 scores.append(
                     DimensionalScore(
@@ -163,29 +179,15 @@ Return a JSON object:
                     )
                 )
 
-            # Validate all 8 dimensions are present
-            scores = self._ensure_all_dimensions(scores)
-            logger.info("Dimensional scores: %s", {s.name: s.score for s in scores})
-            return scores
-
         except Exception as e:
-            logger.error("Dimensional scoring failed: %s", e)
-            return self._default_scores()
+            raise ScoringFailedError(f"the scoring call failed: {e}") from e
 
-    def _ensure_all_dimensions(self, scores: list[DimensionalScore]) -> list[DimensionalScore]:
-        """Ensure all 8 dimensions are present, filling missing ones."""
+        # A dimension the model did not score stays unscored. It used to be
+        # filled in with a 5.
         scored_names = {s.name for s in scores}
-        for name, desc in DIMENSIONS:
-            if name not in scored_names:
-                logger.warning("Missing dimension score: %s, using default", name)
-                scores.append(
-                    DimensionalScore(name=name, score=5, justification="Score not generated")
-                )
-        return scores
+        missing = [name for name, _ in DIMENSIONS if name not in scored_names]
+        if missing:
+            raise ScoringFailedError("the scoring model gave no score for " + ", ".join(missing))
 
-    def _default_scores(self) -> list[DimensionalScore]:
-        """Return default mid-range scores when scoring fails."""
-        return [
-            DimensionalScore(name=name, score=5, justification="Default score (scoring failed)")
-            for name, _ in DIMENSIONS
-        ]
+        logger.info("Dimensional scores: %s", {s.name: s.score for s in scores})
+        return scores

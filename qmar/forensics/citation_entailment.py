@@ -26,6 +26,7 @@ from typing import Any
 
 import httpx
 
+from qmar import __version__
 from qmar.models import ForensicFinding
 
 _STOPWORDS: frozenset[str] = frozenset(
@@ -320,7 +321,7 @@ def _verify_doi_crossref(
     if key in cache:
         return dict(cache[key])
     url = f"https://api.crossref.org/works/{doi}"
-    headers = {"User-Agent": f"QMAR/2.1.0 (mailto:{contact})"}
+    headers = {"User-Agent": f"QMAR/{__version__} (mailto:{contact})"}
     try:
         resp = httpx.get(url, timeout=5.0, headers=headers)
         if resp.status_code == 429 or resp.status_code >= 500:

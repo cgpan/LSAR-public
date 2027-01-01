@@ -100,7 +100,7 @@ ALL_20_QMARS_VENUES: set[str] = {
 class TestM0PackageAndEnv:
     def test_version_and_name(self) -> None:
         assert SYSTEM_NAME == "QMAR"
-        assert __version__ == "2.1.0"
+        assert __version__ == "2.1.1"
         assert get_qmar_root() == REPO_ROOT
 
     def test_env_precedence_qmar_over_qmars_lsar_over_lsar(self) -> None:
