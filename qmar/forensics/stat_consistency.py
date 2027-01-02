@@ -6,7 +6,8 @@ AI PDFs and automated research bundles. Numbers spread over table columns are no
 most reported statistics cannot be recalculated, that is reported as `NOT_CHECKED`:
   1. Test-statistic vs. p-value recalculation (`t`, `F`, `z`, `chi2`) via `scipy.stats`.
   2. Point-estimate, SE, and 95% CI containment, symmetry (linear or log-ratio), and
-     critical-value plausibility (`CI_EXCLUDES_POINT_ESTIMATE` -> `HARD_FAIL`).
+     critical-value plausibility. An interval that excludes its own estimate is a `HARD_FAIL` in the
+     abstract or if there are several; a single one elsewhere is a warning for the referees.
   3. PRISMA 2020 stage arithmetic conservation and fake-search contradictions on
      declared secondary table reanalyses.
   4. Abstract-vs-Body numeric parity on primary estimates and sample sizes (`N, K, M`).
@@ -79,8 +80,10 @@ _ESTIMATE = (
 )
 _EST_CI_RE = re.compile(
     rf"(?<!\w)(?P<label>{_ESTIMATE}|z)\s*=\s*(?P<est>{_NUM})"
-    # a line may end after a comma, bracket or equals sign (double-spaced manuscripts)
-    rf"(?P<between>(?:(?!(?<!\w){_ESTIMATE}\s*=)(?:[^.\n;{{}}]|\.(?=\d)|(?<=[,(= ])\n+)){{0,160}}?)"
+    # a line may end after a comma, bracket or equals sign, or before a sign as in `p < .001`
+    # (double-spaced manuscripts)
+    rf"(?P<between>(?:(?!(?<!\w){_ESTIMATE}\s*=)"
+    rf"(?:[^.\n;{{}}]|\.(?=\d)|(?<=[,(= ])\n+(?!\n)|(?<![,(= \n])\n+(?=[<>=\u2264\u2265]))){{0,160}}?)"
     rf"\b95\s?%\s*(?i:CI)\s*[:=]?\s*[\[\(]\s*(?P<lo>{_NUM})\s*(?:,|to|;)\s*(?P<hi>{_NUM})\s*[\]\)]"
 )
 # Statistics that may stand between an estimate and its interval, such as `SE_CR2 = 0.10, p = .002`.
@@ -127,7 +130,7 @@ def _lost_minus_sign_explains(est: float, lo: float, hi: float) -> bool:
     """Would restoring minus signs turn this into an ordinary interval centred on the estimate?
 
     PDF text often drops the minus glyph (`[\u22120.32, 0.23]` becomes `[0.32, 0.23]`). Only a repair that
-    is symmetric within rounding counts, so an interval that is simply wrong is still a hard fail.
+    is symmetric within rounding counts, so an interval that is simply wrong is still reported as one.
     """
     for s_est in (1, -1):
         for s_lo in (1, -1):
@@ -187,6 +190,38 @@ def _check_p_consistency(
                 f"reported p={p_rep}, recalculated two-sided p={p_calc_two_sided:.4f}.",
             )
     return (None, "")
+
+
+#: Abstracts end within the first 5,000 characters in all journals of the calibration set.
+_FRONT_PART_LENGTH = 5000
+_INTRODUCTION_RE = re.compile(
+    r"^(?:#{1,4}[ \t]*)?[*_]{0,3}(?:(?:\d+|I)\.?[ \t]+)?Introduction[*_]{0,3}[:.]?[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+#: A structured abstract can have an `Introduction` of its own. Its results follow soon.
+_RESULTS_RE = re.compile(
+    r"^[#*_ \t]*(?:\d+\.?[ \t]+)?(?:Main[ \t]+)?(?:Results?|Findings|Conclusions?)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+_LONGEST_ABSTRACT = 2500
+
+
+def _end_of_front_part(text: str) -> int:
+    """Where the part with the abstract ends. Many journals print no heading above the abstract, so
+    everything before the introduction counts, also after long cover pages."""
+    starts = [
+        m.start()
+        for m in _INTRODUCTION_RE.finditer(text[: 3 * _FRONT_PART_LENGTH])
+        if not _RESULTS_RE.search(text, m.end(), m.end() + _LONGEST_ABSTRACT)
+    ]
+    early = [x for x in starts if x < _FRONT_PART_LENGTH]
+    return early[-1] if early else starts[0] if starts else _FRONT_PART_LENGTH
+
+
+def _interval_numbers(m: re.Match[str]) -> tuple[float | None, ...]:
+    return tuple(_parse_float(m.group(g)) for g in ("est", "lo", "hi"))
 
 
 def audit_statistical_consistency(
@@ -325,6 +360,9 @@ def audit_statistical_consistency(
     # 5. Point-Estimate, SE & 95% CI Consistency
     n_cis_checked = 0
     ci_exclusions: list[str] = []
+    impossible: set[tuple[float | None, ...]] = set()  # one misprint can be printed twice
+    in_abstract = False
+    front_end = _end_of_front_part(text)
     lost_minus: list[str] = []
     se_mismatches: list[str] = []
     for m in _EST_CI_RE.finditer(text):
@@ -353,6 +391,8 @@ def audit_statistical_consistency(
                 lost_minus.append(m.group(0).strip())
             else:
                 ci_exclusions.append(m.group(0).strip())
+                impossible.add(_interval_numbers(m))
+                in_abstract = in_abstract or m.start() < front_end
             continue
         if se is not None and se > 1e-6 and label not in {"OR", "RR", "HR"}:
             half_width = 0.5 * (hi - lo)
@@ -363,7 +403,26 @@ def audit_statistical_consistency(
                     f"`{m.group(0).strip()}` has implied t_crit=(U-L)/(2*SE)={crit_ratio:.2f}"
                 )
 
-    if ci_exclusions:
+    # One impossible interval is usually a misprint, and published articles have them too. It
+    # rejects a paper only in the abstract, where the main results stand, or together with others.
+    for m in _EST_CI_RE.finditer(_join_wrapped_lines(_plain_statistics(abstract))):
+        in_abstract = in_abstract or _interval_numbers(m) in impossible
+    if len(impossible) == 1 and not in_abstract:
+        findings.append(
+            ForensicFinding(
+                code="CI_SINGLE_MISMATCH",
+                module="stat_consistency",
+                severity="MAJOR_WARNING",
+                message=(
+                    "One confidence interval excludes its own reported point estimate or inverts "
+                    "its bounds. Check whether it is a misprint and whether a main result depends on it."
+                ),
+                evidence=ci_exclusions[0],
+                capped_dimension="empirical_or_synthesis_rigor",
+                dimension_cap=5.0,
+            )
+        )
+    elif ci_exclusions:
         findings.append(
             ForensicFinding(
                 code="CI_EXCLUDES_POINT_ESTIMATE",

@@ -40,9 +40,54 @@ _SELF_UNVERIFIED_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 _PLACEHOLDER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("unresolved_val_macro", re.compile(r"\\val\{[^}]*\}")),
-    ("bracket_placeholder_xx", re.compile(r"\[XX\]|\[TBD\]|\[TODO[^\]]*\]", re.IGNORECASE)),
+    # `[XX]` right after another bracket is a subscript from a formula, such as `_[\u03c1][XX]_`.
+    (
+        "bracket_placeholder_xx",
+        re.compile(r"(?<![\]}])\[XX\]|\[TBD\]|\[TODO[^\]]*\]", re.IGNORECASE),
+    ),
     ("latex_double_qmark", re.compile(r"(?:Table|Figure|Section|Equation|Eq\.)\s*\?\?")),
     ("todo_fixme_token", re.compile(r"\b(?:TODO|FIXME|INSERT_HERE|CITATION_NEEDED)\b")),
+)
+
+
+_HEADING_NUMBER = r"(?:(?:\d+|[A-Z])(?:\.\d+)*[.)]?\s+)?"
+_APPENDIX = r"(?:Online\s+|Supplement\w*\s+)?Append(?:ix|ices)\b"
+_END_OF_MAIN_TEXT_RE = re.compile(rf"^{_HEADING_NUMBER}(?:References|Bibliography)", re.IGNORECASE)
+#: Headings of an appendix, with or without a number (`8 Appendices`, `A. APPENDIX: CODE`). It often
+#: describes a procedure again, which is no sign of padding. After a discussion or conclusion it ends
+#: the main text as well. Without one it does so too, unless it stands in the first third or a section
+#: such as the introduction still follows: that is a note on an online appendix.
+_APPENDIX_RE = re.compile(rf"^{_HEADING_NUMBER}{_APPENDIX}", re.IGNORECASE)
+#: `Conclusion and Future Work`, `Summary and Conclusions` and the like count as well.
+_LAST_SECTION = (
+    r"(?:(?:General|Overall|Final|Results|Findings|Summary)\s+(?:(?:and|&)\s+)?)?"
+    r"(?:Discussion|Conclusions?|Concluding\s+Remarks|Limitations)"
+    r"(?:(?:\s+and|\s+&|,)\s+\w+(?:\s+\w+){0,3})?"
+)
+_LAST_SECTION_RE = re.compile(rf"^{_HEADING_NUMBER}(?:{_LAST_SECTION})\s*$", re.IGNORECASE)
+_INTRODUCTION_RE = re.compile(rf"^{_HEADING_NUMBER}Introduction\b", re.IGNORECASE)
+_MAIN_SECTION_RE = re.compile(
+    rf"^{_HEADING_NUMBER}(?:Introduction(?:\s+and\s+\w+)?|{_LAST_SECTION})\s*$", re.IGNORECASE
+)
+#: Not `Online Appendix`, which can be a note.
+_PLAIN_APPENDIX_RE = re.compile(rf"^{_HEADING_NUMBER}Append(?:ix|ices)\b", re.IGNORECASE)
+#: Supplements, of which only this one section is left out. `Supplemental Instruction` and
+#: `Supplementary Analyses` belong to the main text.
+_SUPPLEMENT_RE = re.compile(
+    rf"^{_HEADING_NUMBER}(?:Online\s+)?Supplement(?:s|al|ary)?"
+    r"(?:\s+(?:Online\s+)?(?:Materials?|Information|Files?|Data|Tables?|Figures?))?"
+    r"\s*(?:$|[:.(]|(?-i:[A-Z]?\d+|[A-Z]|[IVX]+)\b)",
+    re.IGNORECASE,
+)
+
+
+#: Captions of similar figures and tables, and the notes under them, share their wording, which is no
+#: sign of padding either. `Table 2 shows ...` and `Figure 2 Panel B shows ...` are running text.
+_CAPTION_RE = re.compile(
+    r"^[#*_\s]*(?:(?i:Figure|Fig\.|Table)\s+[A-Z]?[.-]?\d+(?:[.\u2013-]\d+)*[A-Za-z]?[*_]*"
+    r"(?:\s*(?:[.:|\u2013\u2014](?!\d)|\(cont)|[ \t]*(?:\n|$)"
+    r"|\s+(?![*_]*Panel\s+[A-Z]\s+[a-z])[*_\"\u201c\[]*[A-Z])"
+    r"|(?i:Notes?)[*_\s]*[.:])"
 )
 
 
@@ -61,10 +106,12 @@ def _chunk_paragraph_windows(text: str, *, min_words: int = 45, max_words: int =
         if not p_s or p_s.startswith("|"):
             continue
         words = p_s.split()
+        if _CAPTION_RE.search(p_s):
+            words = words[max_words:]  # what follows such a long caption is running text
         if len(words) < min_words:
             continue
         if len(words) <= max_words:
-            out.append(p_s)
+            out.append(" ".join(words))
         else:
             step = max_words
             for start in range(0, len(words), step):
@@ -88,10 +135,28 @@ def _split_into_section_paragraphs(body_text: str) -> list[tuple[int, str, str]]
             records.append((idx // 4, f"Segment_{idx // 4}", w))
         return records
 
-    for idx, m in enumerate(matches):
-        sec_name = (m.group(1) or m.group(2) or f"Section_{idx}").strip()
-        if re.search(r"^(?:References|Bibliography|Appendix)", sec_name, re.IGNORECASE):
+    # PDF conversion often sets headings in bold as well: `## **8 Appendices**`.
+    names = [
+        (m.group(1) or m.group(2) or f"Section_{idx}").strip("*_ \t")
+        for idx, m in enumerate(matches)
+    ]
+    last_main = max((i for i, n in enumerate(names) if _MAIN_SECTION_RE.search(n)), default=-1)
+    # A structured abstract has a conclusion as well, so only a later one counts.
+    intro = next((i for i, n in enumerate(names) if _INTRODUCTION_RE.search(n)), len(names))
+    ends = [i for i, n in enumerate(names) if _LAST_SECTION_RE.search(n)]
+    late_ends = [i for i in ends if i > intro or matches[i].start() > len(body_text) / 3]
+    first_end = late_ends[0] if late_ends else len(names)
+    for idx, (sec_name, m) in enumerate(zip(names, matches, strict=True)):
+        is_appendix = bool(_APPENDIX_RE.search(sec_name))
+        at_the_end = (
+            idx > first_end
+            or (idx > intro and bool(_PLAIN_APPENDIX_RE.search(sec_name)))
+            or (idx > last_main and m.start() > len(body_text) / 3)
+        )
+        if _END_OF_MAIN_TEXT_RE.search(sec_name) or (is_appendix and at_the_end):
             break
+        if is_appendix or _SUPPLEMENT_RE.search(sec_name):
+            continue
         start = m.end()
         end = matches[idx + 1].start() if idx + 1 < len(matches) else len(body_text)
         chunk = body_text[start:end]
@@ -197,7 +262,7 @@ def audit_drafting_artifacts(
 
     # 4. Cross-section boilerplate repetition
     ref_hdr = re.search(
-        r"^(?:#{1,3}\s*|\*{2})?(?:References|Bibliography|Literature\s+Cited)\*{0,2}\s*$",
+        r"^(?:#{1,3}\s*)?\*{0,2}(?:References|Bibliography|Literature\s+Cited)\*{0,2}\s*$",
         text,
         re.IGNORECASE | re.MULTILINE,
     )

@@ -1,6 +1,6 @@
-# QMAR — Quantitative Methods Auto-Reviewer (`v2.1.1`)
+# QMAR — Quantitative Methods Auto-Reviewer (`v2.1.2`)
 
-**QMAR (`v2.1.1`)** — upgraded and rebranded from **LSAR (`v0.4`, Learning Science Auto-Reviewer)** — is a strict, non-Goodhartable, specificity-calibrated external gatekeeper for **both human-authored and AI-generated quantitative research papers** across **3 tracks** (`empirical`, `methodology`, `meta_analysis`) and **20 target journals** (+ 3 legacy conferences = **23 venues total**).
+**QMAR (`v2.1.2`)** — upgraded and rebranded from **LSAR (`v0.4`, Learning Science Auto-Reviewer)** — is a strict, non-Goodhartable, specificity-calibrated external gatekeeper for **both human-authored and AI-generated quantitative research papers** across **3 tracks** (`empirical`, `methodology`, `meta_analysis`) and **20 target journals** (+ 3 legacy conferences = **23 venues total**).
 
 > **Backwards compatibility preserved:** All legacy `lsar` Python imports (`from lsar.pipeline import LSARPipeline`), `lsar` CLI scripts, `config.yaml`, `calibration/anchors_edm.yaml`, and `QMAR_HOME -> QMARS_LSAR_HOME -> LSAR_HOME` environment variables continue working without modification. One thing changed in `v2.1.1`: if scoring fails, the `lsar` pipeline raises `ScoringFailedError` and writes `scoring_failed.json`. Before, it reported 5 out of 10 on every dimension.
 
@@ -8,16 +8,16 @@
 
 ## Five-Gate Non-Compensatory Architecture
 
-Raw numeric LLM review averages are vulnerable to compensatory averaging (where fluent prose masks fatal methodological flaws, unverified displayed numbers, or citation stuffing). QMAR `v2.1.1` replaces one-sided numeric averaging with a **fail-closed Five-Gate pipeline**:
+Raw numeric LLM review averages are vulnerable to compensatory averaging (where fluent prose masks fatal methodological flaws, unverified displayed numbers, or citation stuffing). QMAR `v2.1.2` replaces one-sided numeric averaging with a **fail-closed Five-Gate pipeline**:
 
 ```
 PDF ─► [Gate 1] $0.00 Forensic Pre-Gate ─► [Gate 2] Blind De-Fingerprinter ─► [Gate 3] Sequential Multi-Persona Panel ─► [Gate 4] Non-Compensatory Editorial Veto ─► [Gate 5] Two-Sided MFRM Credible Lower Bound ─► QMAR_Gate_Report.{json,md}
 ```
 
 1. **Gate 1 — `$0.00` Deterministic Anti-AI-Slop Forensic Pre-Gate (`qmar/forensics/`):**
-   - *Internal Statistical & Arithmetic Consistency (`stat_consistency.py`):* Recalculates the $t$, $F$, $z$ and $\chi^2$ tests and 95% confidence intervals written out in the text, and checks PRISMA 2020 stage conservation and Abstract-vs-Body headline estimate drift. Numbers spread over table columns aren't recalculated.
-   - *Citation Existence, Entailment & Anti-Padding (`citation_entailment.py`):* Looks up as many as 15 DOIs per paper in Crossref and the global `doi.org` Handle Registry (supporting DataCite/OSF/Zenodo/CRAN/arXiv DOIs), compares each registered title with the reference, checks for retractions, and scores paragraph-to-bibliography topical entailment to catch peripheral citation stuffing. References without a DOI are not looked up.
-   - *Drafting Artifact & Redundancy Scanner (`artifact_scanner.py`):* Detects cross-section 6-gram boilerplate repetition, unresolved placeholders, duplicate LaTeX labels, confirmatory-vs-exploratory self-contradictions, and self-reported unverified computations.
+   - *Internal Statistical & Arithmetic Consistency (`stat_consistency.py`):* Recalculates the $t$, $F$, $z$ and $\chi^2$ tests and 95% confidence intervals written out in the text, and checks PRISMA 2020 stage conservation and Abstract-vs-Body headline estimate drift. Numbers spread over table columns aren't recalculated. A confidence interval that excludes its own estimate rejects the paper if it stands in the abstract or if there are several. Everything before the introduction counts as the abstract, or the first 5,000 characters if there is no such heading. A single one elsewhere is a warning for the referees, because published articles have such misprints too.
+   - *Citation Existence, Entailment & Anti-Padding (`citation_entailment.py`):* Looks up as many as 15 DOIs per paper in Crossref and the global `doi.org` Handle Registry (supporting DataCite/OSF/Zenodo/CRAN/arXiv DOIs), compares each registered title with the reference, and checks for retractions. If a DOI doesn't exist, it searches Crossref for the work. A work with the same title and first author means that the DOI is misprinted, which is only a warning. A paper counts as having invented references if at least two works can't be found either way and they make up at least 20% of a sample of four or more DOIs. If Crossref refuses the search, the report says so and the paper isn't rejected for it. The module also scores paragraph-to-bibliography topical entailment to catch peripheral citation stuffing, and it warns about lists with many uncited works (a meta-analysis may list studies that it doesn't cite). References without a DOI are not looked up.
+   - *Drafting Artifact & Redundancy Scanner (`artifact_scanner.py`):* Detects cross-section 6-gram boilerplate repetition in the main text (appendices, captions and the notes under tables may repeat it), unresolved placeholders, duplicate LaTeX labels, confirmatory-vs-exploratory self-contradictions, and self-reported unverified computations.
    - *Optional Replication Replay (`replication_replay.py`):* Re-runs `replication_package/` scripts in a temporary copy of the folder when provided and diffs reproduced estimates against manuscript prose/tables. This is not a security sandbox: the scripts run with your user rights, so only replay packages you trust.
    - *Status:* `CLEAN` means the checks ran and found nothing. If the references can't be read, print no DOIs, or can't be looked up, or if most reported statistics can't be recalculated, the status is `INCOMPLETE` and the report names what was not checked. `INCOMPLETE` does not block a pass by itself, but the pass is labelled.
 2. **Gate 2 — Blind Format-De-Fingerprinting Normalizer (`defingerprinter.py`):**
@@ -114,7 +114,7 @@ python -m qmar verify-gate --report outputs/run_01/QMAR_Gate_Report.json
 ## Development & Public-Repo Hygiene
 
 ```bash
-pytest tests/ -q                        # 549 unit tests (459 legacy LSAR + 90 QMAR v2)
+pytest tests/ -q                        # 726 unit tests (459 legacy LSAR + 267 QMAR v2)
 ruff check qmar/ tests/
 python scripts/audit_public_paths.py    # pre-publication hygiene gate (0 findings required)
 ```

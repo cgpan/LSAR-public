@@ -1,4 +1,4 @@
-"""QMAR - Quantitative Methods Auto-Reviewer (v2.1.1).
+"""QMAR - Quantitative Methods Auto-Reviewer (v2.1.2).
 
 Strict, non-Goodhartable, specificity-calibrated external gatekeeper for
 human-authored and AI-generated quantitative research manuscripts across
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 SYSTEM_NAME = "QMAR"
 SYSTEM_FULL_NAME = "Quantitative Methods Auto-Reviewer"
-__version__ = "2.1.1"
+__version__ = "2.1.2"
 
 __all__ = [
     "SYSTEM_FULL_NAME",

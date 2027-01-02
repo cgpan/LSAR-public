@@ -15,6 +15,7 @@ Catches two orthogonal failure modes in AI-generated and low-quality manuscripts
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -243,6 +244,42 @@ def _parse_reference_entry(raw: str, idx: int) -> dict[str, Any]:
     }
 
 
+_PLAIN_LETTERS = str.maketrans(
+    {"ø": "o", "ł": "l", "đ": "d", "ı": "i", "ß": "ss", "æ": "ae", "œ": "oe", "’": "'"}
+)
+#: Accents that the PDF conversion sets next to their letter (`Schro¨der`), and hyphens, also at the
+#: end of a line.
+_LOOSE_SIGNS_RE = re.compile(
+    "[\u00a8\u00af\u00b4\u00b8\u02c6\u02c7\u02d8-\u02dd]|[\u00ad\u2010-\u2013-](?:\\s*\\n\\s*)?"
+)
+
+
+def _plain(text: str) -> str:
+    """Lower case without accents, hyphens and line breaks, to find a name in any spelling."""
+    text = unicodedata.normalize("NFKD", _LOOSE_SIGNS_RE.sub("", text).lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", text.translate(_PLAIN_LETTERS))
+
+
+def _outside_reference_list(text: str, list_start: int | None, references_raw: list[str]) -> str:
+    """The text before the reference list and after it, where an appendix can cite works too."""
+    if list_start is None:
+        return text
+    last = references_raw[-1]
+    at = text.rfind(last[:40], list_start)
+    return text[:list_start] + "\n" + (text[at + len(last) :] if at >= 0 else "")
+
+
+def _is_named(raw_reference: str, year: str, plain_text: str) -> bool:
+    """Is the first author of a reference named together with its year?"""
+    author = re.match(r"[\W\d_]*([^\W\d_][^,.(;:]*)", raw_reference)
+    # Some styles set the initials right after the name, without a comma: `Schröder U`.
+    name = _plain(re.sub(r"(?:\s+[A-Z]{1,3})+\s*$", "", author.group(1))).strip() if author else ""
+    return len(name) >= 3 and bool(
+        re.search(rf"\b{re.escape(name)}\b.{{0,150}}?{year}", plain_text)
+    )
+
+
 def _squash(text: str) -> str:
     """Lower-case letters and digits only, so line breaks and hyphenation cannot hide a word."""
     decomposed = unicodedata.normalize("NFKD", text or "")
@@ -372,6 +409,271 @@ def _verify_doi_crossref(
         return {"exists": None, "network_skipped": True}
 
 
+#: The end of a link can slip into the next entry: `[175](https://doi.org/10.1162/x.175) Next, A. ...`
+_STARTS_WITH_DOI_RE = re.compile(
+    r"^\W*(?:\[[^\]]*\]\(\s*)?(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?10\.\d{4,9}/", re.IGNORECASE
+)
+_LINKS_RE = re.compile(
+    r"\]\([^)]*\)|https?://\S+|\bdoi:|10\.\d{4,9}/\S+|[*_\[\]]", re.IGNORECASE
+)
+
+
+#: What stands in the place of the year, if a work has none.
+_DATE_RE = re.compile(
+    rf"{_YEAR_RE.pattern}|\bn\.\s?d\.|\b(?:in press|forthcoming|in preparation|under review|submitted)\b",
+    re.IGNORECASE,
+)
+
+
+def _without_links(reference_text: str) -> str:
+    return " ".join(_LINKS_RE.sub(" ", reference_text).split())
+
+
+def _label(entry: dict[str, Any], doi: str) -> str:
+    name = entry["surname"].title() or _without_links(entry["raw"])[:30].split(",")[0].strip()
+    return f"{name} ({entry['year']}) DOI:{doi}"
+
+
+def _same_work(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Do two entries of the list describe the same work? Their titles decide, if both have a year."""
+    field = "title" if a["year"] and b["year"] else "raw"
+    words = [set(_tokenize_content(_without_links(r[field]))) for r in (a, b)]
+    smaller = min(map(len, words))
+    same_author = a["surname"] == b["surname"] or not (a["surname"] and b["surname"])
+    return same_author and smaller > 0 and len(words[0] & words[1]) >= 0.75 * smaller
+
+
+def _entries_of_the_doi(
+    ref: dict[str, Any], parsed_refs: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The entries whose work the DOI can belong to.
+
+    Normally that is the entry itself. But a badly split list can cut a reference before its DOI or
+    in the middle of the link. An entry with nothing but page numbers and a DOI belongs to the one
+    before. If an entry starts with the DOI, it can belong to either of them.
+    """
+    before = parsed_refs[ref["index"] - 2] if ref["index"] >= 2 else None
+    if before is None or before["doi"].lower() not in {"", ref["doi"].lower()}:
+        return [ref]
+    own_text = _without_links(ref["raw"])
+    if len(_tokenize_content(own_text)) < 5 and not _DATE_RE.search(own_text):
+        return [before]
+    start = _STARTS_WITH_DOI_RE.search(ref["raw"])
+    at = ref["raw"].lower().find(ref["doi"].lower())
+    if start and 0 <= at < start.end() and not _STARTS_WITH_DOI_RE.search(before["raw"]):
+        return [before, ref]
+    return [ref]
+
+
+def _references_with_dois(parsed_refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The references whose DOIs are looked up, each with the entries that describe its work.
+
+    Different works under one DOI all count. A DOI that only slipped into the next entry, or a work
+    that the list shows twice, counts once.
+    """
+    kept: list[dict[str, Any]] = []
+    for r in parsed_refs:
+        if not r["doi"]:
+            continue
+        works = _entries_of_the_doi(r, parsed_refs)
+        same_doi = [k["works"][0] for k in kept if k["doi"].lower() == r["doi"].lower()]
+        if not any(k is works[0] or _same_work(k, works[0]) for k in same_doi):
+            kept.append({**r, "works": works})
+    return kept
+
+
+def _field(item: dict[str, Any], name: str) -> str:
+    value = item.get(name) or []
+    value = value[0] if isinstance(value, list) and value else value or ""
+    return re.sub(r"<[^>]+>", " ", str(value))
+
+
+def _content_words(text: str) -> list[str]:
+    return list(dict.fromkeys(_tokenize_content(_plain(text))))
+
+
+def _share_found_in(words: list[str], squashed: str) -> float:
+    """Words can be broken by the PDF conversion (`lan guage`), so spaces don't count."""
+    return sum(w in squashed for w in words) / len(words) if words else 0.0
+
+
+_UMLAUTS = str.maketrans({"\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue", "\u00f8": "oe", "\u00e5": "aa"})
+
+
+def _is_named_in(family: str, people: str) -> bool:
+    """A family name as whole words. Of a double name, one part is enough (`Garc\u00eda P\u00e9rez`).
+
+    `M\u00fcller` can be written `Muller` or `Mueller`, `O'Neil` with either apostrophe, and the PDF
+    conversion can leave a hyphen in a name (`Fos- ter`).
+    """
+    people = re.sub(r"(?<=\w)-\s+(?=[a-z])", "", people)
+    for spelling in (str, lambda x: unicodedata.normalize("NFC", x).lower().translate(_UMLAUTS)):
+        words = re.split(r"[^\w'\u2018\u2019]+", spelling(family))
+        parts = [x for x in (_squash(_plain(x)) for x in words) if x]
+        where = re.sub(r"['\u2018\u2019]", "", _plain(spelling(people)))
+        for name in [r"\W*".join(parts), *(x for x in parts if len(x) >= 4)]:
+            if name and re.search(rf"(?<!\w){name}(?!\w)", where):
+                return True
+    return False
+
+
+#: `In: Brenner DC, editor. Handbook of ...` or `In R. H. Hoxley (Ed.), ...`
+_IN_A_BOOK_RE = re.compile(r"(?<=[.,?!\"'\u201d\u2019])\s+[Ii]n:?\s+(?=[A-Z])")
+
+#: A title in quotation marks, as in Chicago and Harvard style.
+_QUOTED_RE = re.compile(
+    r"[\"\u201c\u201e\u00ab](.{10,300}?)[\"\u201d\u201c\u00bb]"
+    r"|(?<!\w)[\u2018'](.{10,300}?)[\u2019'](?=\s*[.,;:)]|\s*$|\s+[A-Z(])"
+)
+
+
+def _cited_title(reference_text: str) -> str:
+    """The title in a reference: in quotation marks, or after the year `(2019, May 4)`. Else empty.
+
+    A phrase in quotation marks can be a part of the title. Around a whole title, there is
+    punctuation: `2019. \u201cTitle.\u201d Journal` or `(2019), 'Title', Journal`.
+    """
+    quoted = _QUOTED_RE.search(reference_text)
+    if quoted:
+        title = quoted.group(1) or quoted.group(2)
+        before, after = reference_text[: quoted.start()].rstrip(), reference_text[quoted.end() :]
+        starts_well = before[-1:] in {"", *".,:;)]0123456789"}
+        if starts_well and (title[-1] in ".,?!" or after[:1] in {"", *".,;:"}):
+            return title
+    date = _DATE_RE.search(reference_text)
+    if not date:
+        return ""
+    rest = reference_text[date.end() :]
+    if reference_text[: date.start()].rstrip().endswith(("(", "[")):
+        rest = re.sub(r"^[^)\]]{0,40}[)\]]", "", rest)
+    parts = re.split(r"\.\s+", rest.lstrip(" .,:;)"))
+    title = next((x for x in parts if len(x.strip()) >= 10), "")
+    return title if len(_tokenize_content(title)) >= 2 else ""
+
+
+def _stands_alone(title: str, text: str, may_follow: str, starts_before: int) -> bool:
+    """Does the reference contain exactly this title, with punctuation around it?
+
+    It has to start before the given place: what follows is the journal or the book.
+    """
+    letters = [(d, i) for i, c in enumerate(text) for d in _squash(_plain(c))]
+    squashed, wanted = "".join(d for d, _ in letters), _squash(_plain(title))
+    at = squashed.find(wanted) if wanted else -1
+    while at >= 0:
+        before = text[: letters[at][1]].rstrip(" \"'\u201c\u201e\u2018\u00ab")
+        after = text[letters[at + len(wanted) - 1][1] + 1 :].lstrip()
+        if title.rstrip().endswith(("?", "!")):
+            after = after.lstrip("?! ")
+        ends_well = not after or after[0] in may_follow
+        if letters[at][1] < starts_before and ends_well and not before[-1:].isalpha():
+            return True
+        at = squashed.find(wanted, at + 1)
+    return False
+
+
+def _is_the_cited_work(item: dict[str, Any], reference_text: str) -> bool:
+    """Is a search result the work that a reference describes?
+
+    Its first author must be named as an author of the reference. The titles must fit in both
+    directions, since an invented title can contain all the words of a shorter real one. If the
+    title is very short or the years are far apart (another edition), it has to be the same title.
+    """
+    title, subtitle = _field(item, "title"), _field(item, "subtitle")
+    found = _content_words(title)
+    people = [a for a in item.get("author") or item.get("editor") or [] if isinstance(a, dict)]
+    family = str(people[0].get("family") or people[0].get("name") or "") if people else ""
+    date_at = d.start() if (d := _DATE_RE.search(reference_text)) else 0
+    m = _YEAR_RE.search(reference_text)
+    book = _IN_A_BOOK_RE.search(reference_text)  # the book and its editors aren't the cited work
+    own_part = book.start() if book else len(reference_text)
+    people_end = min(date_at if date_at > 2 else 80, own_part)
+    if not found or not _is_named_in(family, reference_text[:people_end]):
+        return False
+    parts = ((item.get("issued") or {}).get("date-parts") or [[None]])[0]
+    year = parts[0] if parts and isinstance(parts[0], int) else 0
+    years_apart = abs(year - int(m.group(1))) if year and m else 0
+    years_known = bool(year and m)
+    if len(found) < 3 and years_apart > 1:
+        return False
+    needed = 0.95 if len(found) < 3 or years_apart > 3 else 0.8
+    if _share_found_in(found, _squash(_plain(reference_text))) < needed:
+        return False
+    # Crossref often leaves the subtitle out. Then the main title is enough if the year fits as well.
+    main_is_enough = years_known and years_apart <= 1 and not subtitle.strip()
+    cited = _cited_title(reference_text)
+    wanted = [cited] if cited else []
+    main = re.split(r"[:?!\u2013\u2014]\s", cited)[0]
+    if main_is_enough and len(_tokenize_content(main)) >= 3:
+        wanted.append(main)
+    known = _squash(_plain(f"{title} {subtitle}"))
+    if any(_share_found_in(_content_words(x), known) >= needed for x in wanted):
+        return True
+    ends = ".)([" + (":?!\u2013\u2014-" if main_is_enough else "")
+    ends += ",;" if years_known and years_apart <= 3 else ""
+    at = reference_text.find(cited) if cited else -1
+    before = min(own_part, at + len(cited)) if at >= 0 else own_part
+    whole = f"{title} {subtitle}" if subtitle.strip() else title
+    return any(_stands_alone(x, reference_text, ends, before) for x in (whole, title))
+
+
+_YEAR_IN_BRACKETS_RE = re.compile(r"\((?:19|20)\d{2}[a-z]?(?:,[^()]{0,25})?\)")
+#: A meta-analysis marks its studies with an asterisk: `Routledge. *Next, A. (2010).`
+_NEXT_AUTHOR_RE = re.compile(
+    r"[.)\]\d]\s*[*_]*(?=(?:(?:de|den|der|van|von|du|di|la|le|da|dos)\s+){0,3}"
+    r"[A-Z][\w'\u2019-]+(?:\s[A-Z][\w'\u2019-]+)?,\s+[A-Z]\.)"
+)
+
+
+def _own_reference(reference_text: str, doi: str) -> str:
+    """The reference that a DOI follows.
+
+    The PDF conversion can join two entries: `... Erlbaum. Next, A. (2010). Title. doi:10.1/x`.
+    """
+    at = reference_text.lower().find(doi.lower())
+    years = list(_YEAR_IN_BRACKETS_RE.finditer(reference_text[: max(at, 0)]))
+    if len(years) < 2:
+        return reference_text
+    start = _NEXT_AUTHOR_RE.search(reference_text, years[-2].end(), years[-1].start())
+    return reference_text[start.end() :] if start else reference_text
+
+
+def _cited_work_exists(
+    doi: str, reference_text: str, cache: dict[str, Any], *, contact: str = "qmar@example.com"
+) -> bool | None:
+    """Does Crossref know the work that a reference with an unknown DOI describes?
+
+    Published articles misprint DOIs now and then. The reference isn't invented if a work with this
+    title and first author exists. Returns None if the search gave no answer.
+    """
+    text = _without_links(_own_reference(reference_text, doi))
+    date_at = d.start() if (d := _DATE_RE.search(text)) else 0
+    text = text[: min(max(400, date_at + 300), 1200)]  # a long list of authors can precede the title
+    # The answer is about this reference, not about its DOI: another paper can misuse the same one.
+    key = f"search:{doi.lower()}:{hashlib.sha256(text.encode()).hexdigest()[:16]}"
+    if key in cache:
+        return bool(cache[key])
+    if len(_tokenize_content(text)) < (3 if d else 5):
+        return None  # only a fragment of a reference
+    try:
+        fields = "DOI,title,subtitle,author,editor,issued,container-title"
+        params = {"query.bibliographic": text, "rows": 5, "select": fields}
+        headers = {"User-Agent": f"QMAR/{__version__} (mailto:{contact})"}
+        for pause in (2.0, 6.0, None):  # Crossref allows searches less often than single DOIs
+            resp = httpx.get(
+                "https://api.crossref.org/works", params=params, timeout=20.0, headers=headers
+            )
+            if pause is None or not (resp.status_code == 429 or resp.status_code >= 500):
+                break
+            time.sleep(pause)
+        if resp.status_code != 200:
+            return None
+        items = ((resp.json() or {}).get("message") or {}).get("items") or []
+        cache[key] = any(_is_the_cited_work(i, text) for i in items if isinstance(i, dict))
+        return cache[key]
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def audit_citation_entailment(
     markdown_text: str,
     references_raw: list[str],
@@ -420,7 +722,9 @@ def audit_citation_entailment(
     n_doi_checked = 0
     n_doi_sampled = 0
     n_titles_compared = 0
-    invalid_dois: list[str] = []
+    invalid_dois: list[str] = []  # neither the DOI nor the work is known
+    misprinted_dois: list[str] = []  # the work exists, only its DOI is wrong
+    unsearched_dois: list[str] = []  # the DOI is unknown, and the search gave no answer
     retracted_dois: list[str] = []
     title_mismatches: list[str] = []
     if not crossref_enabled:
@@ -431,7 +735,7 @@ def audit_citation_entailment(
         )
     else:
         cache = _load_citation_cache(cache_path)
-        doi_refs = [r for r in parsed_refs if r["doi"]]
+        doi_refs = _references_with_dois(parsed_refs)
         if len(doi_refs) > max_doi_checks and max_doi_checks > 1:
             # Evenly stratified indices across the entire bibliography (front, middle, and tail)
             sampled_indices = [
@@ -444,7 +748,8 @@ def audit_citation_entailment(
         n_doi_sampled = len(sampled_doi_refs)
         failures_in_a_row = 0
         for ref in sampled_doi_refs:
-            label = f"{ref['surname'].title()} ({ref['year']}) DOI:{ref['doi']}"
+            works = ref["works"]
+            label = _label(works[0], ref["doi"])
             # After three failed lookups in a row the service is down; only the cache can still help.
             offline = failures_in_a_row >= 3 and f"doi:{ref['doi'].lower()}" not in cache
             ver = (
@@ -457,14 +762,20 @@ def audit_citation_entailment(
                 continue
             failures_in_a_row = 0
             n_doi_checked += 1
+            beside = references_raw[max(0, ref["index"] - 2) : ref["index"] + 1]
             if ver.get("exists") is False:
-                invalid_dois.append(label)
+                known = [
+                    _cited_work_exists(ref["doi"], w["raw"], cache, contact=contact) for w in works
+                ]
+                if False in known:
+                    invalid_dois.append(_label(works[known.index(False)], ref["doi"]))
+                else:
+                    (unsearched_dois if None in known else misprinted_dois).append(label)
                 continue
             if ver.get("retracted") is True:
                 # Only penalize if paper doesn't explicitly discuss it as retracted
                 if "retract" not in body_text.lower():
                     retracted_dois.append(label)
-            beside = references_raw[max(0, ref["index"] - 2) : ref["index"] + 1]
             matches = _registered_title_matches(
                 str(ver.get("title") or ""), ref["raw"], " ".join(beside)
             )
@@ -487,31 +798,61 @@ def audit_citation_entailment(
                 f"{n_unreachable} of {n_doi_sampled} sampled DOIs could not be looked up (no "
                 "connection, or the service refused). Run the check again later.",
             )
+        if unsearched_dois:
+            _not_checked(
+                "UNKNOWN_DOI_NOT_SEARCHED",
+                f"{len(unsearched_dois)} DOI(s) don't exist, and the works couldn't be searched by "
+                f"title, because the service gave no answer or the reference can't be read "
+                f"({' | '.join(unsearched_dois[:3])}).",
+            )
 
-    if n_doi_checked >= 4 and (len(invalid_dois) / n_doi_checked) >= hallucination_fail_threshold:
+    if (
+        n_doi_checked >= 4
+        and len(invalid_dois) >= 2
+        and len(invalid_dois) / n_doi_checked >= hallucination_fail_threshold
+    ):
         findings.append(
             ForensicFinding(
                 code="HALLUCINATED_NONRESOLVING_DOIS",
                 module="citation_entailment",
                 severity="HARD_FAIL",
                 message=(
-                    f"{len(invalid_dois)}/{n_doi_checked} sampled DOIs returned HTTP 404 on Crossref."
+                    f"{len(invalid_dois)} of {n_doi_checked} sampled DOIs don't exist, and Crossref "
+                    "knows no work with the title and first author of these references."
                 ),
                 evidence=" | ".join(invalid_dois[:4]),
                 capped_dimension="citation_entailment_and_literature_focus",
                 dimension_cap=2.5,
             )
         )
-    elif invalid_dois:
+    elif invalid_dois or unsearched_dois:
         findings.append(
             ForensicFinding(
                 code="UNVERIFIED_DOI_REFERENCE",
                 module="citation_entailment",
                 severity="MAJOR_WARNING",
-                message=f"{len(invalid_dois)} reference DOI(s) failed Crossref resolution.",
-                evidence=" | ".join(invalid_dois[:3]),
+                message=(
+                    f"{len(invalid_dois) + len(unsearched_dois)} reference DOI(s) don't exist. "
+                    f"Searched by title without success: {len(invalid_dois)}; could not be "
+                    f"searched: {len(unsearched_dois)}."
+                ),
+                evidence=" | ".join([*invalid_dois, *unsearched_dois][:3]),
                 capped_dimension="citation_entailment_and_literature_focus",
                 dimension_cap=5.5,
+            )
+        )
+
+    if misprinted_dois:
+        findings.append(
+            ForensicFinding(
+                code="MISPRINTED_DOI",
+                module="citation_entailment",
+                severity="MAJOR_WARNING",
+                message=(
+                    f"{len(misprinted_dois)} reference DOI(s) don't exist, but the works do. "
+                    "The DOIs are probably misprinted."
+                ),
+                evidence=" | ".join(misprinted_dois[:3]),
             )
         )
 
@@ -556,6 +897,11 @@ def audit_citation_entailment(
     uses_numbered_cites = len(re.findall(r"\[\d+(?:\s*,\s*\d+)*\]", body_text)) >= 5
     uncited_refs: list[str] = []
     peripheral_refs: list[str] = []
+    everywhere = _plain(
+        _outside_reference_list(
+            markdown_text or "", ref_hdr.start() if ref_hdr else None, references_raw
+        )
+    )
 
     for ref in parsed_refs:
         citing_paras: list[str] = []
@@ -576,7 +922,8 @@ def audit_citation_entailment(
                 citing_paras.append(p)
 
         if not citing_paras:
-            if surname and yr:
+            # Tables, footnotes, appendices and names with accents need a wider search.
+            if surname and yr and not _is_named(ref["raw"], yr, everywhere):
                 uncited_refs.append(f"{surname.title()} ({yr})")
             continue
 
@@ -641,7 +988,11 @@ def audit_citation_entailment(
             )
         )
 
-    if n_refs >= 10 and uncited_rate > 0.22:
+    # A meta-analysis lists its included studies in the references, cited or not, and often names
+    # many of them in one bracket. Neither is a sign of padding there.
+    is_meta_analysis = len(re.findall(r"meta-?\s?analy", body_text, re.IGNORECASE)) >= 10
+
+    if n_refs >= 10 and uncited_rate > 0.22 and not is_meta_analysis:
         findings.append(
             ForensicFinding(
                 code="UNCITED_BIBLIOGRAPHY_ENTRIES",
@@ -663,7 +1014,7 @@ def audit_citation_entailment(
         semi_parts = [p.strip() for p in paren.split(";") if _YEAR_RE.search(p)]
         if len(semi_parts) >= 7:
             bulk_clusters += 1
-    if bulk_clusters >= 4:
+    if bulk_clusters >= 4 and not is_meta_analysis:
         findings.append(
             ForensicFinding(
                 code="BULK_CITATION_DUMPING",
@@ -761,7 +1112,8 @@ def audit_citation_entailment(
         "n_doi_sampled": n_doi_sampled,
         "n_doi_checked": n_doi_checked,
         "n_titles_compared": n_titles_compared,
-        "n_invalid_dois": len(invalid_dois),
+        "n_invalid_dois": len(invalid_dois) + len(unsearched_dois),
+        "n_misprinted_dois": len(misprinted_dois),
         "n_title_mismatches": len(title_mismatches),
         "n_retracted_dois": len(retracted_dois),
         "n_peripheral_refs": len(peripheral_refs),
